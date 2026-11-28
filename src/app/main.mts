@@ -4,7 +4,7 @@
 // 여기는 Electron을 가져오지 않는다(타입만). 불러올 때 하던 일(Chromium 스위치, exit 처리, IPC 처리기 등록, rec:// 등록,
 // 한 번만 실행·whenReady·activate·before-quit)은 start() 안에서 예전 순서대로 한 번에 한다.
 // 구역마다 자기 상태를 갖는다: 녹음 폴더·설정 백업(folders), 창 둘(windows), 메뉴바(tray), 녹음(recording), 받아쓰기 처리(dictation-run),
-// 회의록 실행(minutes-run), fn 키 도우미(fn-keys), 파일 지켜보기(watch). 여기서 갖는 것은 끝내는 중인지(quitting)뿐이다.
+// 회의록 실행(minutes-run), fn 키 도우미(fn-keys), 파일 지켜보기(watch), 폰 녹음 받을 폴더 지켜보기(inbox-watch). 여기서 갖는 것은 끝내는 중인지(quitting)뿐이다.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,6 +17,8 @@ import { registerPermissions } from './permissions.mjs';
 import { registerOnboarding, type OnboardingState } from './onboarding.mjs';
 import { registerRecordingsFolder } from './recordings.mjs';
 import { registerInbox } from './inbox.mjs';
+import { createInboxWatch } from './inbox-watch.mjs';
+import * as importAudio from '../meeting/import-audio.mjs';
 import { createFolders, readJson } from './folders.mjs';
 import { registerWindows } from './windows.mjs';
 import { createTray } from './tray.mjs';
@@ -169,6 +171,17 @@ export function start(deps: StartDeps): void {
     win: windows.win,
     downloads: () => app.getPath('downloads'),
   });
+  // ── 폰 녹음 받을 폴더 지켜보기 (src/app/inbox-watch.mts, 결정 85): 설정이 바뀌면 refresh, 창이 뜰 때 시작, 끝낼 때 stop ──
+  const inboxWatch = createInboxWatch({
+    settings: () => dictation.getSettings(),
+    recordingsDir: folders.recordingsDir,
+    userData: () => app.getPath('userData'),
+    importAudio: (files, dir, opts) => importAudio.importAudio(files, dir, opts),
+    duration: async (file) => (await importAudio.describe([file]))[0]?.durationSec ?? null,
+    runMinutes: (dir, speakers) => minutesRun.runMinutes(dir, speakers),
+    send,
+    log,
+  });
   const watchers = registerWatchers(ipcMain, { recordingsDir: folders.recordingsDir, recordingDir: folders.recordingDir, send });
   registerReview(ipcMain, { recordingDir: folders.recordingDir, minutes, dictation, writePortableSettings: folders.writePortableSettings });
 
@@ -205,6 +218,7 @@ export function start(deps: StartDeps): void {
     showWindow: windows.showWindow,
     uiToggle,
     showItemInFolder: (p) => shell.showItemInFolder(p),
+    onSaved: () => void inboxWatch.refresh(),
   });
 
   // ── 질문으로 회의 찾기 (src/ask.js, 결정 51): 메인 프로세스에서 돌아 화면을 옮기거나 창을 닫아도 이어진다 ──
@@ -239,9 +253,10 @@ export function start(deps: StartDeps): void {
     dialog,
     shell,
     dictation,
+    inbox: { dir: () => dictation.getSettings().inboxDir ?? null, busy: inboxWatch.busy, hold: inboxWatch.hold },
   });
 
-  // ── 설정 › 폰 녹음: 받을 폴더 고르기·열기 (src/app/inbox.mts, 결정 84). 폴더를 지켜보는 일은 아직 없다 ──
+  // ── 설정 › 폰 녹음: 받을 폴더 고르기·열기·지켜보기 상태 (src/app/inbox.mts, 결정 84·85) ──
   registerInbox(ipcMain, {
     recordingsDir: folders.recordingsDir,
     inboxDir: () => dictation.getSettings().inboxDir ?? null,
@@ -249,6 +264,7 @@ export function start(deps: StartDeps): void {
     win: windows.win,
     dialog,
     shell,
+    status: inboxWatch.status,
   });
 
   // ── 메뉴바 (창을 닫아도 앱은 여기서 계속 실행된다) ─────────────────────────
@@ -298,6 +314,8 @@ export function start(deps: StartDeps): void {
     if (platform.shell.askMicAtLaunch) systemPreferences.askForMediaAccess('microphone');
     fs.mkdirSync(folders.recordingsDir(), { recursive: true });
     watchers.watchRecordings();
+    // 셀프테스트는 임시 녹음 폴더를 쓰므로 실제 받을 폴더의 파일을 옮기지 않게 켜지 않는다
+    if (!SELFTEST) void inboxWatch.refresh();
 
     // 패키징된 앱은 처음 실행할 때 로그인 항목에 등록
     const FIRST_RUN_FLAG = path.join(app.getPath('userData'), '.login-item-configured');
@@ -349,6 +367,7 @@ export function start(deps: StartDeps): void {
   app.on('before-quit', () => {
     quitting = true;
     fnKeys.killListener();
+    inboxWatch.stop();
     dictation.stopServer();
     recorder.closeOnQuit();
   });

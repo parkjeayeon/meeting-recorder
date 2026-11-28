@@ -124,7 +124,7 @@ export function SettingsDialogBody() {
           </div>
         </div>
         <div className="field">
-          <div className="field-text"><b>폴더 지켜보기</b><span id="inboxEnabledHint">먼저 받을 폴더를 고르세요.</span></div>
+          <div className="field-text"><b>폴더 지켜보기</b><span id="inboxEnabledHint">먼저 받을 폴더를 고르세요.</span><span id="inboxStatus" role="status" hidden></span></div>
           <label className="switch"><input ref={preserveInputAttributeOrder} type="checkbox" id="inboxEnabled" disabled /><i></i></label>
         </div>
         <div className="field">

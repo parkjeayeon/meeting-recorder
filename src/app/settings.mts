@@ -28,6 +28,7 @@ export interface SettingsContext {
   showWindow: () => void;
   uiToggle: (mode: string | undefined) => void;
   showItemInFolder: (p: string) => void; // shell.showItemInFolder
+  onSaved?: () => void; // 설정 화면이 저장한 뒤 (폰 녹음 지켜보기를 켜고 끄기, 결정 85)
 }
 
 export function registerSettings(ipc: Ipc, ctx: SettingsContext): void {
@@ -48,6 +49,7 @@ export function registerSettings(ipc: Ipc, ctx: SettingsContext): void {
   ipc.handle('dict:saveSettings', (_e, patch) => {
     const settings = saveDictSettings(patch as SettingsPatch);
     if (settings.enabled) dictation.startServer();
+    ctx.onSaved?.();
     return { ...settings, engine: dictation.engineStatus(), diarizeReady: minutes.diarizeAvailable() };
   });
   ipc.handle('setup:status', () => setup.status());

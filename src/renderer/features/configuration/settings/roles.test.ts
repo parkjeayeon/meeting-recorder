@@ -9,7 +9,7 @@ import { mountReact } from '../../../shared/page-host/index.tsx';
 import { createDialog } from './dialog.ts';
 import { createMeeting } from './meeting.ts';
 import { createPermissions } from './permissions.ts';
-import { createPhone, OVERLAP_TEXT } from './phone.ts';
+import { createPhone, OVERLAP_TEXT, statusLine, type InboxStatus } from './phone.ts';
 import { createSetup } from './setup.ts';
 import type { SettingsCtx } from './state.ts';
 import { createStatus } from './status.ts';
@@ -34,7 +34,9 @@ afterEach(() => {
 
 const saved = { enabled: true, language: 'ko', meetingLanguage: null, cleanup: true, provider: 'auto', minutes: true, diarize: true, diarizeReady: true, hasHfToken: true, meetingSystemAudio: false, engine: { state: 'ready' } };
 
-function fakeCtx(api: Record<string, unknown> = {}, snapshot: Record<string, unknown> = { saved, providers: null }) {
+const offStatus = { state: 'off', lastScanAt: null, waiting: 0, processed: 0, failed: [] };
+function fakeCtx(given: Record<string, unknown> = {}, snapshot: Record<string, unknown> = { saved, providers: null }) {
+  const api = { inboxStatus: vi.fn().mockResolvedValue(offStatus), onInboxStatus: vi.fn(), ...given };
   const settingsStore = {
     getSnapshot: vi.fn(() => snapshot), refresh: vi.fn().mockResolvedValue(undefined), refreshProviders: vi.fn().mockResolvedValue(undefined),
     save: vi.fn().mockResolvedValue(undefined), subscribe: vi.fn(), connect: vi.fn(),
@@ -307,5 +309,46 @@ describe('phone (폰 녹음 칸)', () => {
     expect(settingsStore.save).toHaveBeenLastCalledWith({ inboxCopyMinutes: false });
     q('#inboxClear').click();
     expect(settingsStore.save).toHaveBeenLastCalledWith({ inboxDir: null, inboxEnabled: false, inboxCopyMinutes: false });
+  });
+
+  describe('지켜보기 상태 줄 (결정 85)', () => {
+    const at = new Date(2026, 10, 28, 15, 12).toISOString();
+    const st = (over: Partial<InboxStatus>): InboxStatus => ({ state: 'watching', lastScanAt: at, waiting: 0, processed: 0, failed: [], ...over });
+    const line = () => ({ hidden: q('#inboxStatus').hidden, text: q('#inboxStatus').textContent, bad: q('#inboxStatus').classList.contains('bad'), title: q('#inboxStatus').title });
+
+    it('글: 지켜보는 중·마지막 확인·기다리는 파일, 가져오는 중, 오류, 가져오지 못한 파일(이름은 툴팁)', () => {
+      expect(statusLine(st({ waiting: 2 }))).toEqual({ text: '지켜보는 중 · 마지막 확인 오후 3:12 · 기다리는 파일 2개', bad: false, title: '' });
+      expect(statusLine(st({ lastScanAt: null }))?.text).toBe('지켜보는 중');
+      expect(statusLine(st({ state: 'importing', waiting: 1 }))?.text).toBe('가져오는 중… · 기다리는 파일 1개');
+      expect(statusLine(st({ state: 'error', error: '받을 폴더가 없습니다.' }))).toEqual({ text: '받을 폴더가 없습니다.', bad: true, title: '' });
+      expect(statusLine(st({ failed: [{ name: '새 녹음.m4a', error: '변환하지 못했습니다' }, { name: '통화.m4a', error: '녹음 길이를 읽지 못했습니다' }] }))).toEqual({
+        text: '지켜보는 중 · 마지막 확인 오후 3:12 · 가져오지 못한 파일 2개', bad: false, title: '새 녹음.m4a: 변환하지 못했습니다\n통화.m4a: 녹음 길이를 읽지 못했습니다',
+      });
+      expect(statusLine(st({ state: 'off' }))).toBeNull();
+      expect(statusLine(null)).toBeNull();
+    });
+
+    it('켜면 한 번 읽고 그 뒤는 본체 알림으로, 끄면 숨긴다', async () => {
+      const inboxStatus = vi.fn().mockResolvedValue(st({ waiting: 1 }));
+      const { ctx } = fakeCtx({ inboxStatus, chooseInbox: vi.fn(), openInbox: vi.fn() });
+      const role = createPhone(ctx);
+      role.wire();
+      const onStatus = (ctx.api.onInboxStatus as ReturnType<typeof vi.fn>).mock.calls[0]![0] as (s: InboxStatus) => void;
+      apply(role, { inboxDir: '/Users/test/Drive/녹음', inboxEnabled: false });
+      expect(line().hidden).toBe(true);
+      expect(inboxStatus).not.toHaveBeenCalled();
+      apply(role, { inboxDir: '/Users/test/Drive/녹음', inboxEnabled: true });
+      await settle();
+      expect(inboxStatus).toHaveBeenCalledOnce();
+      expect(line()).toEqual({ hidden: false, text: '지켜보는 중 · 마지막 확인 오후 3:12 · 기다리는 파일 1개', bad: false, title: '' });
+      apply(role, { inboxDir: '/Users/test/Drive/녹음', inboxEnabled: true, inboxCopyMinutes: true }); // 이미 켜져 있으면 다시 읽지 않는다
+      expect(inboxStatus).toHaveBeenCalledOnce();
+      onStatus(st({ state: 'error', error: '받을 폴더를 읽지 못했습니다 (EPERM)' }));
+      expect(line()).toMatchObject({ hidden: false, text: '받을 폴더를 읽지 못했습니다 (EPERM)', bad: true });
+      onStatus(st({ state: 'importing' }));
+      expect(line()).toMatchObject({ text: '가져오는 중…', bad: false });
+      apply(role, { inboxDir: '/Users/test/Drive/녹음', inboxEnabled: false });
+      expect(line().hidden).toBe(true);
+    });
   });
 });

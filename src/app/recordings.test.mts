@@ -214,3 +214,52 @@ describe('recordings:reset · app:openRecordings', () => {
     expect(calls).toEqual([['openPath', current]]);
   });
 });
+
+describe('폰 녹음 받을 폴더와 (결정 85)', () => {
+  let inboxDir: string | null;
+  let importing: boolean;
+  let holds: string[];
+  beforeEach(() => {
+    inboxDir = path.join(root, 'Drive', '폰');
+    fs.mkdirSync(inboxDir, { recursive: true });
+    importing = false;
+    holds = [];
+    ipc = fakeIpc();
+    registerRecordingsFolder(ipc, {
+      ...ctx,
+      inbox: { dir: () => inboxDir, busy: () => importing, hold: () => (holds.push('hold'), () => void holds.push('release')) },
+    });
+  });
+
+  it('받을 폴더와 겹치는 녹음 폴더는 고를 수 없다 (같음·안·밖), 아무것도 바꾸지 않는다', async () => {
+    for (const dir of [inboxDir!, path.join(inboxDir!, '녹음'), path.join(root, 'Drive')]) {
+      fs.mkdirSync(dir, { recursive: true });
+      dialogAnswers.push({ canceled: false, filePaths: [dir] });
+      await expect(ipc.invoke('recordings:choose')).rejects.toThrow('폰 녹음을 받는 폴더와 겹치는 폴더는 고를 수 없습니다');
+    }
+    expect(calls.filter((c) => (c as string[])[0] !== 'showOpenDialog')).toEqual([]);
+    expect(holds).toEqual([]);
+  });
+
+  it('가져오는 중이면 대화상자도 띄우지 않고 막는다', async () => {
+    importing = true;
+    await expect(ipc.invoke('recordings:choose')).rejects.toThrow('폰 녹음을 가져오는 중에는 바꿀 수 없습니다');
+    await expect(ipc.invoke('recordings:reset')).rejects.toThrow('폰 녹음을 가져오는 중에는');
+    expect(calls).toEqual([]);
+  });
+
+  it('바꾸는 동안 지켜보기를 붙잡고 끝나면 놓는다', async () => {
+    const next = path.join(root, 'other');
+    fs.mkdirSync(next);
+    dialogAnswers.push({ canceled: false, filePaths: [next] }, { response: 1 });
+    await ipc.invoke('recordings:choose');
+    expect(holds).toEqual(['hold', 'release']);
+    expect(current).toBe(next);
+  });
+
+  it('기본 폴더가 받을 폴더와 겹치면 되돌리지 않는다', async () => {
+    inboxDir = path.join(ctx.defaultRecordingsDir, '폰');
+    await expect(ipc.invoke('recordings:reset')).rejects.toThrow('폰 녹음을 받는 폴더와 겹치는');
+    expect(calls).toEqual([]);
+  });
+});

@@ -70,6 +70,10 @@ test('설정 · 폰 녹음 받을 폴더와 스위치', async ({ page, called })
     await settings.locator('#inboxCopyMinutes').click();
     await expect.poll(saves).toEqual(expect.arrayContaining([{ inboxEnabled: true }, { inboxCopyMinutes: true }]));
   });
+  await test.step('켜면 지켜보기 상태 한 줄 (결정 85)', async () => {
+    await expect(settings.locator('#inboxStatus')).toHaveText('지켜보는 중 · 마지막 확인 오후 3:12');
+    await expect(settings.locator('#inboxStatus')).not.toHaveClass(/bad/);
+  });
   await test.step('열기는 본체에, 선택 해제는 폴더와 두 스위치를 한 번에 끔', async () => {
     await settings.getByRole('button', { name: '열기', exact: true }).last().click();
     await expect.poll(() => called('openInbox')).toEqual([[]]);
@@ -79,6 +83,7 @@ test('설정 · 폰 녹음 받을 폴더와 스위치', async ({ page, called })
     await expect(settings.locator('#inboxEnabled')).toBeDisabled();
     await expect(settings.locator('#inboxEnabled')).not.toBeChecked();
     await expect(settings.locator('#inboxCopyMinutes')).not.toBeChecked();
+    await expect(settings.locator('#inboxStatus')).toBeHidden();
   });
 });
 
@@ -94,3 +99,23 @@ test.describe(() => {
     expect(await called('dictSaveSettings')).toEqual([]);
   });
 });
+
+for (const [kind, text, bad] of [
+  ['failed', '지켜보는 중 · 마지막 확인 오후 3:12 · 기다리는 파일 2개 · 가져오지 못한 파일 1개', false],
+  ['error', '받을 폴더가 없습니다. 폴더가 옮겨졌거나 Google Drive가 꺼져 있는지 확인하세요.', true],
+] as const) {
+  test.describe(() => {
+    test.use({ stub: { STUB_INBOX_STATUS: kind } });
+    test(`설정 · 폰 녹음 — 지켜보기 상태 (${kind})`, async ({ page }) => {
+      await page.getByRole('button', { name: /^설정/ }).first().click();
+      const settings = page.getByRole('dialog', { name: '설정', exact: true });
+      await settings.getByRole('button', { name: '폰 녹음', exact: true }).click();
+      await expect(settings.locator('#inboxStatus')).toBeHidden(); // 지켜보기가 꺼져 있으면 숨김
+      await settings.getByRole('button', { name: '폴더 고르기…', exact: true }).click();
+      await settings.locator('#inboxEnabled').click();
+      await expect(settings.locator('#inboxStatus')).toHaveText(text);
+      if (bad) await expect(settings.locator('#inboxStatus')).toHaveClass(/bad/);
+      else await expect(settings.locator('#inboxStatus')).toHaveAttribute('title', '새 녹음 4.m4a: 변환하지 못했습니다');
+    });
+  });
+}

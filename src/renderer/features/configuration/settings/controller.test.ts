@@ -46,7 +46,8 @@ function mount() {
   const api = {
     dictSettings: vi.fn().mockResolvedValue(saved),
     dictSaveSettings: vi.fn(async (patch) => Object.assign(saved, patch)),
-    onDictSettings: vi.fn(), onDictEngine: vi.fn(), onPermChanged: vi.fn(), onSetup: vi.fn(),
+    onDictSettings: vi.fn(), onDictEngine: vi.fn(), onPermChanged: vi.fn(), onSetup: vi.fn(), onInboxStatus: vi.fn(),
+    inboxStatus: vi.fn().mockResolvedValue({ state: 'off', lastScanAt: null, waiting: 0, processed: 0, failed: [] }),
     providers: vi.fn().mockResolvedValue(providers), usage: vi.fn().mockResolvedValue({}),
     permStatus: vi.fn().mockResolvedValue(permissions), permRequest: vi.fn().mockResolvedValue(permissions),
     setupStatus: vi.fn().mockResolvedValue([]), setupRemove: vi.fn(), setupInstall: vi.fn(),
