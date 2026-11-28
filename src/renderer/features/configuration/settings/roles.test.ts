@@ -231,28 +231,27 @@ describe('phone (폰 녹음 칸)', () => {
   const switches = () => [q<HTMLInputElement>('#inboxEnabled'), q<HTMLInputElement>('#inboxCopyMinutes')].map((b) => ({ checked: b.checked, disabled: b.disabled }));
   const apply = (role: ReturnType<typeof createPhone>, over: object) => role.applySaved({ ...saved, ...over } as unknown as Settings);
 
-  it('기본값: 폴더 없음, 두 스위치 모두 꺼지고 잠김 — 저장한 적 없는 설정(칸 없음)도 같다', () => {
+  it('기본값: 폴더 없음(2단계는 만들기·직접 고르기만), 두 스위치 모두 꺼지고 잠김 — 저장한 적 없는 설정(칸 없음)도 같다', () => {
     const { ctx } = fakeCtx();
     const role = createPhone(ctx);
     for (const over of [{}, { inboxDir: null, inboxEnabled: false, inboxCopyMinutes: false }]) {
       apply(role, over);
-      expect(q('#inboxDirPath').textContent).toBe('아직 고르지 않았습니다');
-      expect(q('#inboxChoose').textContent).toBe('폴더 고르기…');
-      expect([q('#inboxOpen').hidden, q('#inboxClear').hidden, q('#inboxDirError').hidden]).toEqual([true, true, true]);
-      expect(q('#inboxEnabledHint').textContent).toBe('먼저 받을 폴더를 고르세요.');
+      expect([q('#folderActs').hidden, q('#folderSet').hidden, q('#folderError').hidden]).toEqual([false, true, true]);
+      expect(q('#inboxPick').textContent).toBe('직접 고르기…');
+      expect(q('#inboxEnabledHint').textContent).toBe('먼저 위에서 받을 폴더를 정하세요.');
       expect(switches()).toEqual([{ checked: false, disabled: true }, { checked: false, disabled: true }]);
     }
   });
 
-  it('폴더를 고르면 ~로 줄여 보이고 지켜보기만 풀린다, 지켜보기를 켜야 회의록 저장이 풀린다', () => {
+  it('폴더를 고르면 2단계에 ~로 줄인 경로(툴팁 전체)와 열기·변경·선택 해제, 지켜보기만 풀린다, 지켜보기를 켜야 회의록 저장이 풀린다', () => {
     const { ctx } = fakeCtx();
     const role = createPhone(ctx);
     const dir = '/Users/test/Library/CloudStorage/Drive/녹음';
     apply(role, { inboxDir: dir, inboxEnabled: false, inboxCopyMinutes: false });
-    expect(q('#inboxDirPath').textContent).toBe('~/Library/CloudStorage/Drive/녹음');
-    expect(q('#inboxDirPath').title).toBe(dir);
-    expect(q('#inboxChoose').textContent).toBe('변경…');
-    expect([q('#inboxOpen').hidden, q('#inboxClear').hidden]).toEqual([false, false]);
+    expect(q('#folderNote').textContent).toBe('~/Library/CloudStorage/Drive/녹음');
+    expect(q('#folderNote').title).toBe(dir);
+    expect([q('#folderState').hidden, q('#folderActs').hidden, q('#folderSet').hidden]).toEqual([false, true, false]);
+    expect([...q('#folderSet').querySelectorAll('button')].map((b) => b.textContent)).toEqual(['열기', '변경…', '선택 해제']);
     expect(q('#inboxEnabledHint').textContent).toBe('새 녹음이 들어오면 회의로 만들고 회의록까지 만듭니다.');
     expect(switches()).toEqual([{ checked: false, disabled: false }, { checked: false, disabled: true }]);
     apply(role, { inboxDir: dir, inboxEnabled: true, inboxCopyMinutes: true });
@@ -262,7 +261,7 @@ describe('phone (폰 녹음 칸)', () => {
     expect(switches()).toEqual([{ checked: false, disabled: true }, { checked: false, disabled: true }]);
   });
 
-  it('고르기: 고른 폴더를 저장, 취소면 저장하지 않음, 녹음 폴더와 겹치면 저장하지 않고 그 줄에 이유', async () => {
+  it('변경: 고른 폴더를 저장, 취소면 저장하지 않음, 녹음 폴더와 겹치면 저장하지 않고 2단계에 이유', async () => {
     const chooseInbox = vi.fn();
     const { ctx, settingsStore } = fakeCtx({ chooseInbox, openInbox: vi.fn() });
     const role = createPhone(ctx);
@@ -275,12 +274,12 @@ describe('phone (폰 녹음 칸)', () => {
     q('#inboxChoose').click();
     await settle();
     expect(settingsStore.save).not.toHaveBeenCalled();
-    expect(q('#inboxDirError').hidden).toBe(false);
-    expect(q('#inboxDirError').textContent).toBe(OVERLAP_TEXT);
+    expect(q('#folderError').hidden).toBe(false);
+    expect(q('#folderError').textContent).toBe(OVERLAP_TEXT);
     expect(OVERLAP_TEXT).toBe('녹음 폴더와 겹치는 폴더는 고를 수 없습니다.');
     chooseInbox.mockResolvedValueOnce({ ok: true, dir: '/Users/test/Drive/녹음' });
     q('#inboxChoose').click();
-    expect(q('#inboxDirError').hidden).toBe(true); // 다시 고르면 이유를 지운다
+    expect(q('#folderError').hidden).toBe(true); // 다시 고르면 이유를 지운다
     await settle();
     expect(settingsStore.save).toHaveBeenCalledExactlyOnceWith({ inboxDir: '/Users/test/Drive/녹음' });
   });
@@ -354,6 +353,57 @@ describe('phone (폰 녹음 칸)', () => {
       expect(line().hidden).toBe(true);
     });
   });
+  describe("가져오지 못한 파일 '다시 시도' (결정 87)", () => {
+    const st = (over: Partial<InboxStatus>): InboxStatus => ({ state: 'watching', lastScanAt: null, waiting: 0, processed: 0, failed: [], ...over });
+    const failed = st({ failed: [{ name: '새 녹음.m4a', error: '변환하지 못했습니다' }] });
+    async function watchingWith(given: Record<string, unknown>) {
+      const made = fakeCtx({ inboxStatus: vi.fn().mockResolvedValue(failed), chooseInbox: vi.fn(), openInbox: vi.fn(), ...given });
+      const role = createPhone(made.ctx);
+      role.wire();
+      apply(role, { inboxDir: '/Users/test/Drive/녹음', inboxEnabled: true });
+      await settle();
+      const onStatus = (made.ctx.api.onInboxStatus as ReturnType<typeof vi.fn>).mock.calls[0]![0] as (s: InboxStatus) => void;
+      return { ...made, role, onStatus };
+    }
+    const retryBtn = () => q<HTMLButtonElement>('#inboxRetry');
+
+    it('실패가 있을 때만 상태 줄 옆에 보이고, 오류·실패 없음·지켜보기 꺼짐이면 숨긴다', async () => {
+      const { role, onStatus } = await watchingWith({ inboxRetry: vi.fn() });
+      expect([q('#inboxStatusLine').hidden, retryBtn().hidden, retryBtn().disabled]).toEqual([false, false, false]);
+      expect(q('#inboxStatus').textContent).toBe('지켜보는 중 · 가져오지 못한 파일 1개'); // 버튼 글은 상태 글에 섞이지 않는다
+      onStatus(st({}));
+      expect(retryBtn().hidden).toBe(true);
+      onStatus(st({ state: 'error', error: '받을 폴더가 없습니다.', failed: failed.failed }));
+      expect(retryBtn().hidden).toBe(true);
+      onStatus(failed);
+      apply(role, { inboxDir: '/Users/test/Drive/녹음', inboxEnabled: false });
+      expect([q('#inboxStatusLine').hidden, retryBtn().hidden]).toEqual([true, true]);
+    });
+
+    it('누르면 본체에 맡기고 끝날 때까지 잠근다, 또 눌러도 한 번 — 바뀐 상태는 알림으로', async () => {
+      let done!: (n: number) => void;
+      const inboxRetry = vi.fn(() => new Promise<number>((r) => { done = r; }));
+      const { onStatus } = await watchingWith({ inboxRetry });
+      retryBtn().click();
+      expect(retryBtn().disabled).toBe(true);
+      retryBtn().click();
+      expect(inboxRetry).toHaveBeenCalledOnce();
+      onStatus(st({ state: 'importing' })); // 그사이 본체가 가져오기 시작
+      expect(retryBtn().hidden).toBe(true);
+      done(1);
+      await settle();
+      expect(retryBtn().disabled).toBe(false);
+    });
+
+    it('실패하면 알림으로', async () => {
+      const { ctx } = await watchingWith({ inboxRetry: vi.fn().mockRejectedValue(new Error("Error invoking remote method 'inbox:retry': Error: 쓸 수 없음")) });
+      retryBtn().click();
+      await settle();
+      expect(ctx.toast).toHaveBeenCalledWith('다시 시도하지 못했습니다', '쓸 수 없음', { bad: true });
+      expect(retryBtn().disabled).toBe(false);
+    });
+  });
+
   describe('처음 한 번 준비 — Drive 앱 상태와 받을 폴더 만들기 (결정 86)', () => {
     const one: DriveInfo = { installed: true, drives: [{ account: 'user@example.com', root: '/Users/test/Library/CloudStorage/GoogleDrive-user@example.com/내 드라이브' }] };
     const two: DriveInfo = { installed: true, drives: [...one.drives, { account: 'work@example.com', root: '/Users/test/Library/CloudStorage/GoogleDrive-work@example.com/My Drive' }] };
@@ -399,15 +449,19 @@ describe('phone (폰 녹음 칸)', () => {
       expect(prep()).toEqual(want);
     });
 
-    it('받을 폴더가 있으면 2단계는 준비됨, 버튼은 숨기고 보조 글에는 폴더 이름만 (경로는 아래 줄에)', async () => {
+    it('받을 폴더가 있으면 2단계는 준비됨과 경로·열기·변경·선택 해제, 만들기는 숨김 — 해제하면 돌아온다', async () => {
       const { role } = await phoneWith(one);
       await role.readDrive();
       apply(role, { inboxDir: `${one.drives[0]!.root}/MeetingRecorder`, inboxEnabled: true });
       expect(prep()).toMatchObject({ ready: true, acts: false });
-      expect(q('#folderNote').textContent).toBe('MeetingRecorder 폴더로 받습니다. 아래에서 바꾸거나 해제할 수 있습니다.');
+      expect(q('#folderSet').hidden).toBe(false);
+      expect(q('#folderNote').textContent).toBe('~/Library/CloudStorage/GoogleDrive-user@example.com/내 드라이브/MeetingRecorder');
+      expect(q('#folderNote').classList.contains('path')).toBe(true);
       apply(role, { inboxDir: null });
       expect(prep()).toMatchObject({ ready: false, acts: true, create: true });
+      expect(q('#folderSet').hidden).toBe(true);
       expect(q('#folderNote').textContent).toBe('내 드라이브에 MeetingRecorder 폴더를 만들고 지켜보기를 켭니다. 이미 있으면 그 폴더를 씁니다.');
+      expect([q('#folderNote').title, q('#folderNote').classList.contains('path')]).toEqual(['', false]);
     });
 
     it('만들기: 계정 하나면 그 내 드라이브로, 누르는 동안 잠기고 돌고, 만들었으면 알림 (저장은 본체가 — 화면은 저장하지 않는다)', async () => {
@@ -454,12 +508,12 @@ describe('phone (폰 녹음 칸)', () => {
       expect(inboxDrive).toHaveBeenCalledTimes(2);
     });
 
-    it("'다른 폴더 직접 고르기…'는 기존 고르기와 같다 — 겹치면 그 단계에 이유", async () => {
+    it("'직접 고르기…'는 변경과 같다 — 겹치면 그 단계에 이유", async () => {
       const chooseInbox = vi.fn().mockResolvedValueOnce({ ok: false, reason: 'overlap' }).mockResolvedValueOnce({ ok: true, dir: '/Users/test/Dropbox/녹음' });
       const { settingsStore } = await phoneWith(one, { chooseInbox });
       q('#inboxPick').click();
       await settle();
-      expect([q('#folderError').textContent, q('#inboxDirError').hidden]).toEqual([OVERLAP_TEXT, true]);
+      expect([q('#folderError').hidden, q('#folderError').textContent]).toEqual([false, OVERLAP_TEXT]);
       q('#inboxPick').click();
       await settle();
       expect(q('#folderError').hidden).toBe(true);

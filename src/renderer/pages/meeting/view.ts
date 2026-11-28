@@ -1,6 +1,7 @@
 // draw(): 기록과 문서를 읽어 무엇을 보일지(view)를 만들어 그린다 — 머리·탭·탭 본문·채팅. 탭 본문과 채팅의 값은 역할마다 만든다.
 // 진행 상태·확인 필요 숫자가 바뀐 경우에만 다시 그리기(changed)도 여기
 import { parseScript } from '../../../core/script.mts';
+import { sourceTag } from '../../entities/meeting/index.ts';
 import { speakerOrder, termMatcher } from '../../entities/minutes/index.ts';
 import { clock, dayLabel, PROVIDER_NAME, sizeLabel, TIME } from '../../shared/lib/index.ts';
 import type { ActionsRole } from './actions.ts';
@@ -102,6 +103,7 @@ export function createView(ctx: PageCtx, parts: ViewParts): ViewRole {
         provider: s === 'done' && m!.provider ? PROVIDER_NAME[m!.provider] ?? m!.provider : null,
         model: m?.timing?.model || null,
         audio: (r.audio?.bytes ?? 0) > 0 ? `녹음 ${sizeLabel(r.audio!.bytes)}${r.audio!.compressed ? ' · 압축함' : ''}` : null,
+        origin: sourceTag(r.source),
         diarizeError: m?.diarizeError || null,
       },
       menu: menu.menu(r, doc),

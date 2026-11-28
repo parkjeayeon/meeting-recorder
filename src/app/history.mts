@@ -15,6 +15,22 @@ export interface FolderMeta {
   files?: Record<string, { file?: string; durationSec?: number }>;
   speakers?: number | string | null;
   speakerNames?: Record<string, string>;
+  imported?: unknown[]; // 가져온 파일마다 (import-audio.mts)
+  inbox?: { files?: unknown[]; gapsSec?: unknown[] }; // 폰 녹음 받을 폴더에서 (inbox-watch.mts)
+}
+
+// 회의가 어디서 왔는지 — 회의 페이지 머리에 보인다 (결정 87). 이 Mac에서 녹음했거나 파일 하나를 가져왔으면 없다
+export type MeetingSource = { kind: 'phone'; files: number; gapsSec: number[] } | { kind: 'import'; files: number };
+
+export function sourceOf(meta: FolderMeta): MeetingSource | null {
+  const inbox = meta.inbox;
+  if (inbox && typeof inbox === 'object') {
+    const files = Array.isArray(inbox.files) ? inbox.files.length : 0;
+    const gapsSec = Array.isArray(inbox.gapsSec) ? inbox.gapsSec.filter((g): g is number => typeof g === 'number' && Number.isFinite(g)) : [];
+    return { kind: 'phone', files: Math.max(1, files), gapsSec };
+  }
+  if (Array.isArray(meta.imported) && meta.imported.length >= 2) return { kind: 'import', files: meta.imported.length };
+  return null;
 }
 
 // minutes.json (회의록 만들기 상태)
@@ -42,6 +58,7 @@ export interface FolderItem {
   summary: string | null;
   review: ReturnType<typeof core.reviewSummary>;
   audio: unknown;
+  source?: MeetingSource; // 폰 녹음·여러 파일을 이어 붙여 가져온 회의만
 }
 
 // 화면이 쓰는 받아쓰기 기록 항목 (회의 기록과 같은 history 항목)
@@ -140,6 +157,7 @@ export function registerHistory(ipc: Ipc, ctx: HistoryContext): History {
         if (minutesState?.status === 'error' && minutesState.offline && !ctx.activeMinutes.has(dir) && !ctx.waitingOnline.has(dir)) ctx.waitForOnline(dir);
         const durationSec = core.durationOf(meta);
         const summary = core.readSummary(dir, meta.speakerNames);
+        const source = sourceOf(meta);
         return {
           id: name,
           dir,
@@ -154,6 +172,7 @@ export function registerHistory(ipc: Ipc, ctx: HistoryContext): History {
           summary,
           review: core.reviewSummary(dir),
           audio: ctx.compress.audioInfo(dir, meta), // 녹음 크기·압축 여부 (확인을 마치면 압축 안내)
+          ...(source ? { source } : {}),
         };
       })
       .filter((x): x is FolderItem => Boolean(x));

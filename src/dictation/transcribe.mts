@@ -38,6 +38,7 @@ export interface TranscribeResult {
 export interface PortSource {
   port(): number | null;
   startServer(): Promise<number> | null;
+  holdServer?(): () => void; // 받아쓰기 서버를 쓰는 동안 잡아 둔다 (회의 녹취가 그사이 내리지 않게, 결정 87)
 }
 
 export interface Transcriber {
@@ -59,8 +60,18 @@ export function createTranscriber(server: PortSource): Transcriber {
   // 회의용: 구간별 시작/끝 시각이 붙은 결과. port를 주면 그 서버(회의용 고성능 모델)를 쓴다
   // noContext: 앞 문장을 이어 받지 않는다 (같은 문장 반복에 빠진 구간을 다시 받아쓸 때)
   async function transcribeSegments(wavPath: string, { language, vocabulary }: AsrSettings, port: number | null = null, { noContext = false }: { noContext?: boolean } = {}): Promise<Segment[]> {
-    port ??= server.port() ?? (await server.startServer());
-    if (!port) throw new Error('음성 인식 엔진이 준비되지 않았습니다');
+    if (port) return segmentsAt(wavPath, { language, vocabulary }, port, noContext);
+    const release = server.holdServer?.();
+    try {
+      const own = server.port() ?? (await server.startServer());
+      if (!own) throw new Error('음성 인식 엔진이 준비되지 않았습니다');
+      return await segmentsAt(wavPath, { language, vocabulary }, own, noContext);
+    } finally {
+      release?.();
+    }
+  }
+
+  async function segmentsAt(wavPath: string, { language, vocabulary }: AsrSettings, port: number, noContext: boolean): Promise<Segment[]> {
     const audio = fs.readFileSync(wavPath);
     const ask = async (lang: string): Promise<WhisperResponse> => {
       const form = new FormData();
@@ -90,8 +101,18 @@ export function createTranscriber(server: PortSource): Transcriber {
   // 자동 감지(language 'auto')는 한국어·영어·일본어 안에서만: 후보 밖 언어로 받아썼으면 후보 중 가장 높은 언어로 한 번 더,
   // 말소리가 1.5초보다 짧으면 감지하지 않고 첫 후보(한국어)로 (결정 55)
   async function transcribe(wavPath: string, { language, vocabulary }: AsrSettings, { voicedMs = Infinity, port: usePort = null }: { voicedMs?: number; port?: number | null } = {}): Promise<TranscribeResult> {
-    const port = usePort ?? server.port() ?? (await server.startServer()); // usePort: 시험에서 이미 떠 있는 서버를 쓴다
-    if (!port) throw new Error('받아쓰기 엔진이 준비되지 않았습니다');
+    if (usePort) return transcribeAt(wavPath, { language, vocabulary }, voicedMs, usePort); // usePort: 시험에서 이미 떠 있는 서버를 쓴다
+    const release = server.holdServer?.();
+    try {
+      const port = server.port() ?? (await server.startServer());
+      if (!port) throw new Error('받아쓰기 엔진이 준비되지 않았습니다');
+      return await transcribeAt(wavPath, { language, vocabulary }, voicedMs, port);
+    } finally {
+      release?.();
+    }
+  }
+
+  async function transcribeAt(wavPath: string, { language, vocabulary }: AsrSettings, voicedMs: number, port: number): Promise<TranscribeResult> {
     const audio = fs.readFileSync(wavPath);
     const ask = async (lang: string): Promise<WhisperResponse> => {
       const form = new FormData();

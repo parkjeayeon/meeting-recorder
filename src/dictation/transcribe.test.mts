@@ -152,6 +152,25 @@ describe('transcribe', () => {
     await expect(createTranscriber(c.s).transcribe(wav, { language: 'ko' })).rejects.toThrow('받아쓰기 엔진이 준비되지 않았습니다');
   });
 
+  it('받아쓰기 서버를 쓰는 동안 잡아 두고, 끝나거나 실패하면 놓는다 — 넘긴 포트를 쓰면 잡지 않는다 (결정 87)', async () => {
+    let held = 0;
+    const seen: number[] = [];
+    const s: PortSource = { port: () => (seen.push(held), port), startServer: () => null, holdServer: () => (held++, () => void held--) };
+    await createTranscriber(s).transcribe(wav, { language: 'ko' });
+    expect(seen).toEqual([1]);
+    expect(held).toBe(0);
+    reply = () => ({ status: 500 });
+    await expect(createTranscriber(s).transcribe(wav, { language: 'ko' })).rejects.toThrow('HTTP 500');
+    expect(held).toBe(0);
+    reply = () => ({ text: '네' });
+    await createTranscriber(s).transcribe(wav, { language: 'ko' }, { port });
+    await createTranscriber(s).transcribeSegments(wav, { language: 'ko' }, port);
+    expect(seen).toEqual([1, 1]);
+    await createTranscriber(s).transcribeSegments(wav, { language: 'ko' });
+    expect(seen).toEqual([1, 1, 1]);
+    expect(held).toBe(0);
+  });
+
   it('서버 오류는 HTTP 상태와 함께 던진다', async () => {
     reply = () => ({ status: 500 });
     await expect(createTranscriber(source(port).s).transcribe(wav, { language: 'ko' })).rejects.toThrow('Whisper 오류 (HTTP 500)');

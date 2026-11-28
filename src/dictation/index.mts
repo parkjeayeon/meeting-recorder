@@ -61,6 +61,7 @@ export interface Dictation {
   engineStatus(): EngineStatus;
   startServer(): Promise<number> | null;
   stopServer(): void;
+  parkServer(): boolean;
   getSettings(): DictationSettings;
   saveSettings(patch: SettingsPatch): DictationSettings;
 }
@@ -123,6 +124,7 @@ export function createDictation(deps: DictationDeps): Dictation {
     engineStatus: server.engineStatus,
     startServer: server.startServer,
     stopServer: server.stopServer,
+    parkServer: server.parkServer,
     getSettings,
     saveSettings,
   };

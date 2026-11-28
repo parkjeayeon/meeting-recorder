@@ -118,7 +118,12 @@ export function SettingsDialogBody() {
               <div className="step-acts" id="folderActs">
                 <select id="driveAccount" aria-label="폴더를 만들 Google 계정" hidden></select>
                 <button className="btn small primary" id="driveCreate" disabled>Drive에 MeetingRecorder 폴더 만들기</button>
-                <button className="link" id="inboxPick">다른 폴더 직접 고르기…</button>
+                <button className="link" id="inboxPick">직접 고르기…</button>
+              </div>
+              <div className="step-acts" id="folderSet" hidden>
+                <button className="btn small" id="inboxOpen"><svg><use href="#i-folder"/></svg>열기</button>
+                <button className="btn small" id="inboxChoose">변경…</button>
+                <button className="btn small ghost" id="inboxClear">선택 해제</button>
               </div>
               <span className="step-note bad" id="folderError" role="status" hidden></span>
             </li>
@@ -130,15 +135,7 @@ export function SettingsDialogBody() {
         </div>
 
         <div className="field">
-          <div className="field-text"><b>받을 폴더</b><span id="inboxDirPath">아직 고르지 않았습니다</span><span className="bad" id="inboxDirError" role="status" hidden></span></div>
-          <div className="field-acts">
-            <button className="btn small" id="inboxOpen" hidden><svg><use href="#i-folder"/></svg>열기</button>
-            <button className="btn small" id="inboxChoose">폴더 고르기…</button>
-            <button className="btn small ghost" id="inboxClear" hidden>선택 해제</button>
-          </div>
-        </div>
-        <div className="field">
-          <div className="field-text"><b>폴더 지켜보기</b><span id="inboxEnabledHint">먼저 받을 폴더를 고르세요.</span><span id="inboxStatus" role="status" hidden></span></div>
+          <div className="field-text"><b>폴더 지켜보기</b><span id="inboxEnabledHint">먼저 위에서 받을 폴더를 정하세요.</span><span className="inbox-status" id="inboxStatusLine" hidden><span id="inboxStatus" role="status" hidden></span><button className="link" id="inboxRetry" hidden>다시 시도</button></span></div>
           <label className="switch"><input ref={preserveInputAttributeOrder} type="checkbox" id="inboxEnabled" disabled /><i></i></label>
         </div>
         <div className="field">

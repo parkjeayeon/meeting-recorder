@@ -186,3 +186,91 @@ describe('만드는 회의가 늘거나 줄면 알린다 (처리하는 동안 �
     expect(changes).toEqual([1, 2, 1, 0]);
   });
 });
+
+describe('녹취하는 동안 받아쓰기 서버 내리기 (결정 87)', () => {
+  let calls: string[];
+  let enabled: boolean;
+  let own: MinutesRun;
+  let stages: OnStage[];
+  beforeEach(() => {
+    calls = [];
+    enabled = true;
+    stages = [];
+    own = createMinutesRun({
+      minutes: { makeMinutes: async (_dir, opts = {}) => void stages.push(opts.onStage ?? (() => {})), canResume: () => false },
+      isOnline: () => true,
+      send: () => {},
+      sendOverlay: () => {},
+      dictation: { parkServer: () => void calls.push('stop'), startServer: () => void calls.push('start'), enabled: () => enabled },
+    });
+  });
+
+  it('녹취에 들어가면 한 번 내리고(진행률 알림마다 또 내리지 않는다), 기다리는 중에는 그대로', async () => {
+    const a = meeting('2026-01-01_09-00-00_meeting', { mic: { durationSec: 60 } });
+    await own.runMinutes(a);
+    stages[0]!({ dir: a, status: 'queued' });
+    expect(calls).toEqual([]);
+    stages[0]!({ dir: a, status: 'transcribe', progress: 0 });
+    stages[0]!({ dir: a, status: 'transcribe', progress: 0.4, diarizing: true });
+    expect(calls).toEqual(['stop']);
+  });
+
+  it.each(['write', 'done', 'error', 'empty'])('녹취에서 %s로 나가면 받아쓰기가 켜져 있을 때 다시 띄운다', async (next) => {
+    const a = meeting('2026-01-01_09-00-00_meeting', { mic: { durationSec: 60 } });
+    await own.runMinutes(a);
+    stages[0]!({ dir: a, status: 'transcribe' });
+    stages[0]!({ dir: a, status: next });
+    expect(calls).toEqual(['stop', 'start']);
+    stages[0]!({ dir: a, status: 'done' }); // write 뒤 done이 또 와도 다시 띄우지 않는다
+    expect(calls).toEqual(['stop', 'start']);
+  });
+
+  it('받아쓰기가 꺼져 있으면 다시 띄우지 않는다', async () => {
+    enabled = false;
+    const a = meeting('2026-01-01_09-00-00_meeting', { mic: { durationSec: 60 } });
+    await own.runMinutes(a);
+    stages[0]!({ dir: a, status: 'transcribe' });
+    stages[0]!({ dir: a, status: 'write' });
+    expect(calls).toEqual(['stop']);
+  });
+
+  it('두 회의가 겹치면 녹취 중인 회의 수로 센다 — 처음 들어갈 때 내리고 마지막이 나갈 때 띄운다', async () => {
+    const a = meeting('2026-01-01_09-00-00_meeting', { mic: { durationSec: 60 } });
+    const b = meeting('2026-01-01_10-00-00_meeting', { mic: { durationSec: 60 } });
+    await own.runMinutes(a);
+    await own.runMinutes(b);
+    stages[0]!({ dir: a, status: 'transcribe' });
+    stages[1]!({ dir: b, status: 'transcribe' });
+    stages[0]!({ dir: a, status: 'write' });
+    expect(calls).toEqual(['stop']);
+    stages[1]!({ dir: b, status: 'error', error: 'x' });
+    expect(calls).toEqual(['stop', 'start']);
+  });
+
+  it('녹취를 거치지 않는 회의(이어 쓰기·짧은 녹음)는 서버를 건드리지 않는다', async () => {
+    const a = meeting('2026-01-01_09-00-00_meeting', { mic: { durationSec: 60 } });
+    await own.runMinutes(a, null, { resume: true });
+    stages[0]!({ dir: a, status: 'queued' });
+    stages[0]!({ dir: a, status: 'write' });
+    stages[0]!({ dir: a, status: 'done' });
+    await own.runMinutes(meeting('2026-01-01_08-00-00_meeting', { mic: { durationSec: 3 } }));
+    expect(calls).toEqual([]);
+  });
+
+  it('단계 알림 없이 끝나도(던짐) 녹취 중으로 남지 않는다', async () => {
+    let fail!: (e: Error) => void;
+    const hanging = createMinutesRun({
+      minutes: { makeMinutes: (_dir, opts = {}) => new Promise<void>((_r, rej) => { stages.push(opts.onStage ?? (() => {})); fail = rej; }), canResume: () => false },
+      isOnline: () => true,
+      send: () => {},
+      sendOverlay: () => {},
+      dictation: { parkServer: () => void calls.push('stop'), startServer: () => void calls.push('start'), enabled: () => true },
+    });
+    const a = meeting('2026-01-01_09-00-00_meeting', { mic: { durationSec: 60 } });
+    const p = hanging.runMinutes(a);
+    stages[0]!({ dir: a, status: 'transcribe' });
+    fail(new Error('줄이 깨짐'));
+    await expect(p).rejects.toThrow('줄이 깨짐');
+    expect(calls).toEqual(['stop', 'start']);
+  });
+});

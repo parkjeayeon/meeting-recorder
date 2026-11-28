@@ -94,6 +94,21 @@ describe('회의 목록 (listFolders)', () => {
     expect(h.listFolders(1).map((r) => r.id)).toEqual(['2026-01-05_10-00-00_memo']);
   });
 
+  it('어디서 왔는지(source): 폰 녹음은 파일 수와 간격, 여러 파일을 이어 붙여 가져온 회의는 파일 수, 그 밖은 칸이 없다 (결정 87)', () => {
+    const imported = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `${i}.m4a`, offsetSec: i * 60, durationSec: 60 }));
+    meeting('2026-01-01_09-00-00_meeting', { 'meta.json': meta('2026-01-01T00:00:00.000Z', { imported: imported(3), inbox: { files: ['a', 'b', 'c'], gapsSec: [240, -3.5], startSource: 'name', hashes: ['1', '2', '3'] } }) });
+    meeting('2026-01-02_09-00-00_meeting', { 'meta.json': meta('2026-01-02T00:00:00.000Z', { imported: imported(1), inbox: { files: ['a'], gapsSec: [], startSource: 'mtime' } }) });
+    meeting('2026-01-03_09-00-00_meeting', { 'meta.json': meta('2026-01-03T00:00:00.000Z', { imported: imported(2) }) });
+    meeting('2026-01-04_09-00-00_meeting', { 'meta.json': meta('2026-01-04T00:00:00.000Z', { imported: imported(1) }) });
+    meeting('2026-01-05_09-00-00_meeting', { 'meta.json': meta('2026-01-05T00:00:00.000Z') });
+    const byId = Object.fromEntries(h.listFolders().map((r) => [r.id.slice(0, 10), r]));
+    expect(byId['2026-01-01']!.source).toEqual({ kind: 'phone', files: 3, gapsSec: [240, -3.5] });
+    expect(byId['2026-01-02']!.source).toEqual({ kind: 'phone', files: 1, gapsSec: [] });
+    expect(byId['2026-01-03']!.source).toEqual({ kind: 'import', files: 2 });
+    expect(byId['2026-01-04']).not.toHaveProperty('source');
+    expect(byId['2026-01-05']).not.toHaveProperty('source');
+  });
+
   it('이전 실행에서 만들다 끊긴 회의록은 실패로 보이고, 지금 만드는 중이면 그대로', () => {
     const dirs = ['queued', 'transcribe', 'write'].map((status, i) => meeting(`2026-01-0${i + 1}_09-00-00_meeting`, { 'meta.json': meta(`2026-01-0${i + 1}T00:00:00.000Z`), 'minutes.json': { status, speakers: 2 } }));
     (ctx.activeMinutes as Set<string>).add(dirs[0]!);

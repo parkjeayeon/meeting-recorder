@@ -145,3 +145,18 @@ describe.runIf(process.platform === 'darwin' && fs.existsSync('/usr/bin/afconver
     expect(meta.imported.map((x: { name: string }) => x.name)).toEqual(['나중 이름.wav', '가 먼저.wav']);
   }, 30000);
 });
+
+describe.runIf(process.platform === 'darwin' && fs.existsSync('/usr/bin/afconvert'))('처음 meta.json에 같이 쓸 키 (meta, 결정 87)', () => {
+  it('넘긴 키는 처음 쓰는 meta.json에 함께, 이 파일이 쓰는 키는 바꾸지 않는다. 안 넘기면 예전과 같다', async () => {
+    const files = [tone('2026-01-07 09-00-00.wav', 1, 1000)];
+    const root = fs.mkdtempSync(path.join(tmp, 'meta-'));
+    const inbox = { files: ['2026-01-07 09-00-00.wav'], gapsSec: [], startSource: 'name', hashes: ['ab'] };
+    const dir = await mod.importAudio(files, root, { startedAt: new Date(2026, 0, 7, 9, 0).toISOString(), keepOrder: true, meta: { inbox, mode: 'memo' } });
+    const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
+    expect(meta.inbox).toEqual(inbox);
+    expect(meta.mode).toBe('meeting');
+    const plain = await mod.importAudio(files, root, { startedAt: new Date(2026, 0, 7, 10, 0).toISOString() });
+    const keys = Object.keys(JSON.parse(fs.readFileSync(path.join(plain, 'meta.json'), 'utf8')));
+    expect(keys).toEqual(['mode', 'sampleRate', 'bitDepth', 'startedAt', 'endedAt', 'devices', 'files', 'imported']);
+  }, 30000);
+});

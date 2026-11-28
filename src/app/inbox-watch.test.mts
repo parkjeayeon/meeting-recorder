@@ -1,4 +1,5 @@
 // 폰 녹음 받을 폴더 지켜보기 (결정 85) — 임시 폴더·가짜 시계·가짜 가져오기/회의록으로
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -34,7 +35,7 @@ function make(over: Partial<InboxWatchContext> = {}): InboxWatch {
       if (importFails) throw new Error(importFails);
       const d = path.join(dir, `meeting-${imports.length}`);
       fs.mkdirSync(d);
-      fs.writeFileSync(path.join(d, 'meta.json'), JSON.stringify({ mode: 'meeting', startedAt: opts.startedAt, speakerNames: { '화자 1': '민수' } }));
+      fs.writeFileSync(path.join(d, 'meta.json'), JSON.stringify({ mode: 'meeting', startedAt: opts.startedAt, speakerNames: { '화자 1': '민수' }, ...opts.meta }));
       return d;
     },
     duration: async (file) => (path.basename(file) in durations ? durations[path.basename(file)]! : 60),
@@ -87,6 +88,7 @@ const put = (name: string, body = name, dir = inbox) => {
   fs.writeFileSync(path.join(dir, name), body);
   return path.join(dir, name);
 };
+const sha = (body: string) => crypto.createHash('sha256').update(body).digest('hex');
 const ls = (dir = inbox) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []);
 const ledger = (): Ledger => JSON.parse(fs.readFileSync(path.join(userData, LEDGER_FILE), 'utf8'));
 // 처음 봄 → 60초 뒤 안정 → 3분 조용해진 뒤 처리
@@ -182,7 +184,10 @@ describe('가져오기', () => {
     await settle();
     expect(imports).toEqual([{ files: ['2026-11-28 10-00-00.m4a', '2026-11-28 10-05-00.m4a', '새 녹음.m4a'], startedAt: new Date(2026, 10, 28, 10, 0).toISOString(), keepOrder: true }]);
     const meta = JSON.parse(fs.readFileSync(path.join(rec, 'meeting-1', 'meta.json'), 'utf8'));
-    expect(meta.inbox).toEqual({ files: ['2026-11-28 10-00-00.m4a', '2026-11-28 10-05-00.m4a', '새 녹음.m4a'], gapsSec: [240, 120], startSource: 'name' });
+    expect(meta.inbox).toEqual({
+      files: ['2026-11-28 10-00-00.m4a', '2026-11-28 10-05-00.m4a', '새 녹음.m4a'], gapsSec: [240, 120], startSource: 'name',
+      hashes: ['2026-11-28 10-00-00.m4a', '2026-11-28 10-05-00.m4a', '새 녹음.m4a'].map(sha), // 파일마다 내용 해시, files와 같은 차례 (결정 87)
+    });
     expect(meta.mode).toBe('meeting'); // 원래 키는 그대로
     expect(ls()).toEqual([DONE_DIR]);
     expect(ls(path.join(inbox, DONE_DIR))).toEqual(['2026-11-28 10-00-00.m4a', '2026-11-28 10-05-00.m4a', '새 녹음.m4a']);
@@ -417,5 +422,172 @@ describe('상태 알림 뒤 onStatus — 가져오는 동안 잠자기 막기 (�
     expect(seen.filter(([state]) => state === 'importing').every(([, busy]) => busy)).toBe(true);
     expect(seen.at(-1)).toEqual(['watching', false]);
     expect(calls).toEqual(['start', 'stop']);
+  });
+});
+
+describe('가져오기 도중 꺼질 때 같은 회의 두 번 막기 (결정 87)', () => {
+  // 회의 폴더(meta.json에 inbox까지)를 만든 뒤, 또는 만들기 전에 앱이 꺼진 것처럼 — 가져오기가 끝나지 않는다
+  const dying = (writeMeeting: boolean): InboxWatchContext['importAudio'] => async (files, dir, opts) => {
+    imports.push({ files: files.map((f) => path.basename(f)), startedAt: opts.startedAt, keepOrder: opts.keepOrder });
+    if (writeMeeting) {
+      const d = path.join(dir, 'meeting-dead');
+      fs.mkdirSync(d);
+      fs.writeFileSync(path.join(d, 'meta.json'), JSON.stringify({ mode: 'meeting', ...opts.meta }));
+    }
+    return new Promise<string>(() => {});
+  };
+  // 끊긴 실행은 그대로 버리고(살피기가 끝나지 않는다) 새로 켠 앱처럼
+  async function crashThenRestart(writeMeeting: boolean) {
+    put('2026-11-28 10-00-00.m4a');
+    put('2026-11-28 10-03-00.m4a');
+    const dead = make({ importAudio: dying(writeMeeting) });
+    await dead.refresh();
+    await dead.scan();
+    t += 60_000;
+    await dead.scan();
+    t += 120_000;
+    void dead.scan();
+    await expect.poll(() => imports.length).toBe(1);
+    dead.stop();
+    expect(ledger().pending).toEqual({
+      [sha('2026-11-28 10-00-00.m4a')]: expect.objectContaining({ name: '2026-11-28 10-00-00.m4a' }),
+      [sha('2026-11-28 10-03-00.m4a')]: expect.objectContaining({ name: '2026-11-28 10-03-00.m4a' }),
+    });
+    expect(ledger().processed).toEqual({});
+    w = make();
+    await settle();
+  }
+
+  it('가져오기 전에 pending을 쓰고, 마치면 processed로 옮기고 pending을 지운다', async () => {
+    const atImport: Ledger[] = [];
+    w = make({
+      importAudio: async (files, dir, opts) => {
+        atImport.push(ledger());
+        imports.push({ files: files.map((f) => path.basename(f)), startedAt: opts.startedAt, keepOrder: opts.keepOrder });
+        const d = path.join(dir, 'meeting-1');
+        fs.mkdirSync(d);
+        fs.writeFileSync(path.join(d, 'meta.json'), JSON.stringify({ mode: 'meeting', ...opts.meta }));
+        return d;
+      },
+    });
+    put('2026-11-28 10-00-00.m4a');
+    await settle();
+    expect(Object.keys(atImport[0]!.pending)).toEqual([sha('2026-11-28 10-00-00.m4a')]);
+    expect(atImport[0]!.processed).toEqual({});
+    expect(ledger().pending).toEqual({});
+    expect(ledger().processed[sha('2026-11-28 10-00-00.m4a')]).toMatchObject({ meetingId: 'meeting-1' });
+  });
+
+  it('가져오기가 실패하면 pending을 지우고 실패로 적는다', async () => {
+    importFails = '변환하지 못했습니다';
+    put('2026-11-28 10-00-00.m4a');
+    await settle();
+    expect(ledger().pending).toEqual({});
+    expect(Object.values(ledger().failed)).toHaveLength(1);
+  });
+
+  it('회의 폴더를 만든 뒤 꺼졌으면: 다음 살피기가 meta.json의 해시로 그 회의를 찾아 다시 가져오지 않고 처리됨으로, 회의록을 만든다', async () => {
+    await crashThenRestart(true);
+    expect(imports).toHaveLength(1);
+    expect(ls(rec)).toEqual(['meeting-dead']);
+    expect(ledger().pending).toEqual({});
+    expect(Object.values(ledger().processed).map((x) => [x.name, x.meetingId]).sort()).toEqual([
+      ['2026-11-28 10-00-00.m4a', 'meeting-dead'], ['2026-11-28 10-03-00.m4a', 'meeting-dead'],
+    ]);
+    expect(ls()).toEqual([DONE_DIR]);
+    expect(ls(path.join(inbox, DONE_DIR))).toEqual(['2026-11-28 10-00-00.m4a', '2026-11-28 10-03-00.m4a']);
+    expect(minutesRuns).toEqual(['meeting-dead']);
+  });
+
+  it('찾은 회의에 회의록 상태가 이미 있으면 회의록을 다시 만들지 않는다', async () => {
+    put('2026-11-28 10-00-00.m4a');
+    const dead = make({ importAudio: async (files, dir, opts) => {
+      imports.push({ files: files.map((f) => path.basename(f)), startedAt: opts.startedAt, keepOrder: opts.keepOrder });
+      const d = path.join(dir, 'meeting-dead');
+      fs.mkdirSync(d);
+      fs.writeFileSync(path.join(d, 'meta.json'), JSON.stringify({ mode: 'meeting', ...opts.meta }));
+      fs.writeFileSync(path.join(d, 'minutes.json'), JSON.stringify({ status: 'queued' }));
+      return new Promise<string>(() => {});
+    } });
+    await dead.refresh();
+    await dead.scan();
+    t += 60_000;
+    await dead.scan();
+    t += 120_000;
+    void dead.scan();
+    await expect.poll(() => imports.length).toBe(1);
+    dead.stop();
+    w = make();
+    await settle();
+    expect([imports.length, minutesRuns.length]).toEqual([1, 0]);
+    expect(ls()).toEqual([DONE_DIR]);
+  });
+
+  it('회의 폴더를 만들기 전에 꺼졌으면: pending을 지우고 보통처럼 다시 가져온다', async () => {
+    await crashThenRestart(false);
+    expect(imports.map((x) => x.files)).toEqual([
+      ['2026-11-28 10-00-00.m4a', '2026-11-28 10-03-00.m4a'], ['2026-11-28 10-00-00.m4a', '2026-11-28 10-03-00.m4a'],
+    ]);
+    expect(ls(rec)).toEqual(['meeting-2']);
+    expect(ledger().pending).toEqual({});
+    expect(minutesRuns).toEqual(['meeting-2']);
+  });
+
+  it('pending이 없으면 녹음 폴더를 읽지 않는다', async () => {
+    const reads: string[] = [];
+    w = make({ fs: { ...fs, readdirSync: ((p: fs.PathLike, o?: unknown) => {
+      reads.push(String(p));
+      return (fs.readdirSync as (p: fs.PathLike, o?: unknown) => unknown)(p, o);
+    }) as typeof fs.readdirSync } });
+    put('2026-11-28 10-00-00.m4a');
+    await settle();
+    t += 10 * 60_000;
+    await w.scan();
+    expect(imports).toHaveLength(1);
+    expect(reads.filter((p) => p === rec)).toEqual([]);
+  });
+});
+
+describe('가져오지 못한 파일 다시 시도 (inbox:retry, 결정 87)', () => {
+  it('받을 폴더에 그대로 남은 실패만 지우고 바로 살펴 가져온다 (다시 3분을 기다리지 않는다)', async () => {
+    importFails = '변환하지 못했습니다';
+    put('2026-11-28 10-00-00.m4a');
+    const gone = put('2026-11-28 15-00-00.m4a');
+    await settle();
+    expect(w.status().failed).toHaveLength(2);
+    fs.rmSync(gone); // 사용자가 지운 파일은 기록에만 남아 있다
+    importFails = null;
+    expect(await w.retry()).toBe(1);
+    await w.settled();
+    expect(imports.map((x) => x.files)).toEqual([['2026-11-28 10-00-00.m4a'], ['2026-11-28 15-00-00.m4a'], ['2026-11-28 10-00-00.m4a']]);
+    expect(ls()).toEqual([DONE_DIR]);
+    expect(w.status().failed).toEqual([]);
+    expect(Object.values(ledger().failed).map((x) => x.name)).toEqual(['2026-11-28 15-00-00.m4a']);
+  });
+
+  it('바뀐 파일의 옛 실패는 지우지 않는다(이미 다시 후보), 실패가 없으면 0이고 살피지 않는다', async () => {
+    importFails = '변환하지 못했습니다';
+    const f = put('2026-11-28 10-00-00.m4a');
+    await settle();
+    fs.appendFileSync(f, ' 고친 것');
+    expect(await w.retry()).toBe(0);
+    expect(Object.values(ledger().failed)).toHaveLength(1);
+  });
+
+  it('길이를 못 읽은 파일은 길이를 다시 읽는다', async () => {
+    durations['2026-11-28 10-00-00.m4a'] = null;
+    put('2026-11-28 10-00-00.m4a');
+    await settle();
+    expect(imports).toHaveLength(0);
+    durations['2026-11-28 10-00-00.m4a'] = 60;
+    expect(await w.retry()).toBe(1);
+    await w.settled();
+    expect(imports).toHaveLength(1);
+    expect(w.status().failed).toEqual([]);
+  });
+
+  it('지켜보기가 꺼져 있으면 0', async () => {
+    settings = { ...settings, inboxEnabled: false };
+    expect(await w.retry()).toBe(0);
   });
 });

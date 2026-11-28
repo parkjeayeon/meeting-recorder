@@ -24,6 +24,8 @@ export interface MeetingHead {
   readonly model: string | null;
   /** "녹음 689MB · 압축함" */
   readonly audio: string | null;
+  /** 어디서 왔는지 "폰 녹음 · 파일 3개 이어 붙임", 툴팁 "간격 4분 · 7분" (폰 녹음·여러 파일을 가져온 회의만) */
+  readonly origin: { readonly text: string; readonly title: string | null } | null;
   readonly diarizeError: string | null;
 }
 export interface MeetingMenu {
@@ -166,6 +168,7 @@ function Head({ h, menu, c }: { readonly h: MeetingHead; readonly menu: MeetingM
           {h.provider ? <span className="tag">{`${h.provider}로 작성`}</span> : null}
           {h.model ? <span className="tag">{`Whisper ${h.model}`}</span> : null}
           {h.audio ? <span className="tag">{h.audio}</span> : null}
+          {h.origin ? <span className="tag" title={h.origin.title ?? undefined}>{h.origin.text}</span> : null}
           {h.diarizeError ? <span className="tag accent">{`화자 구분 실패: ${h.diarizeError}`}</span> : null}
         </div>
       </div>

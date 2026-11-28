@@ -1,4 +1,4 @@
-// ── 설정 › 폰 녹음: 받을 폴더 고르기·열기·지켜보기 상태, Drive에 받을 폴더 만들기 (결정 84·85·86) ─────────────────────────────
+// ── 설정 › 폰 녹음: 받을 폴더 고르기·열기·지켜보기 상태·다시 시도, Drive에 받을 폴더 만들기 (결정 84·85·86·87) ─────────────────────────────
 // 폰으로 녹음한 파일을 Google Drive에 올리면 Drive 데스크톱 앱이 Mac에 내려 두는 폴더를 고른다. 고른 값은 화면이 기존 설정 저장(dict:saveSettings)으로
 // inboxDir에 저장한다 — 여기서는 고르기 창을 띄우고, 녹음 폴더와 겹치는지만 본다. 폴더를 지켜보는 일은 inbox-watch.mts, 그 상태를 inbox:status로.
 // Drive 찾기(inbox:drive)와 '내 드라이브/MeetingRecorder' 만들기(inbox:createDriveFolder)는 결정 86 — 만들기는 본체가 바로 저장하고 지켜보기를 켠다.
@@ -23,6 +23,7 @@ export interface InboxContext {
   dialog: Pick<FolderDialog, 'showOpenDialog'>;
   shell: { openPath(p: string): unknown };
   status: () => InboxStatus; // 지켜보기 상태 (바뀌면 inbox-watch가 inbox:statusChanged로 보낸다)
+  retry: () => Promise<number>; // 가져오지 못한 파일 다시 시도 (inbox-watch의 retry, 결정 87)
   drive: () => DriveInfo; // Google Drive 데스크톱 앱과 로그인된 계정 (platform.cloudDrive.find)
   // 설정 저장 (화면 저장과 같은 길 — 지켜보기 refresh, 창에 dict:settingsChanged)
   saveSettings: (patch: { inboxDir: string; inboxEnabled: true }) => unknown;
@@ -64,6 +65,9 @@ export function registerInbox(ipc: Ipc, ctx: InboxContext): void {
   });
 
   ipc.handle('inbox:status', () => ctx.status());
+
+  // 가져오지 못한 파일 중 받을 폴더에 남아 있는 것을 다시 후보로 하고 곧바로 살핀다 → 다시 후보로 한 개수
+  ipc.handle('inbox:retry', () => ctx.retry());
 
   // 부를 때마다 새로 본다 — 화면이 탭을 열 때·창이 다시 앞으로 올 때 부른다 (설치·로그인하고 돌아오면 바로 바뀌게)
   ipc.handle('inbox:drive', () => ctx.drive());

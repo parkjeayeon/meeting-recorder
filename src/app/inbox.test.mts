@@ -42,6 +42,10 @@ beforeEach(() => {
     },
     shell: { openPath: (p) => calls.push(['openPath', p]) },
     status: () => ({ state: 'watching', lastScanAt: null, waiting: 2, processed: 0, failed: [] }),
+    retry: async () => {
+      calls.push(['retry']);
+      return 1;
+    },
     drive: () => drive,
     saveSettings: (patch) => void saved.push(patch),
   };
@@ -71,9 +75,11 @@ describe('overlaps', () => {
 });
 
 describe('inbox:chooseDir', () => {
-  it('받는 채널은 고르기·열기·지켜보기 상태·Drive 찾기·폴더 만들기', async () => {
-    expect(ipc.channels()).toEqual(['handle inbox:chooseDir', 'handle inbox:createDriveFolder', 'handle inbox:drive', 'handle inbox:status', 'on inbox:open']);
+  it('받는 채널은 고르기·열기·지켜보기 상태·다시 시도·Drive 찾기·폴더 만들기', async () => {
+    expect(ipc.channels()).toEqual(['handle inbox:chooseDir', 'handle inbox:createDriveFolder', 'handle inbox:drive', 'handle inbox:retry', 'handle inbox:status', 'on inbox:open']);
     expect(await ipc.invoke('inbox:status')).toMatchObject({ state: 'watching', waiting: 2 });
+    expect(await ipc.invoke('inbox:retry')).toBe(1); // 지켜보기의 retry에 맡기고 그 개수를 돌려준다
+    expect(calls).toEqual([['retry']]);
   });
 
   it('폴더만 고르고 새 폴더를 만들 수 있게 연다 — 처음은 홈, 고른 적이 있으면 그 폴더에서', async () => {

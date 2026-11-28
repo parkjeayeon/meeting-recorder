@@ -80,9 +80,9 @@ afterEach(() => {
 });
 
 describe('createDictation', () => {
-  it('예전 src/dictation.js가 내보내던 이름 19개를 그대로', () => {
+  it('예전 src/dictation.js가 내보내던 이름 19개와 parkServer (결정 87)', () => {
     expect(Object.keys(make()).sort()).toEqual(
-      ['init', 'engineInstalled', 'storedSettings', 'dictate', 'paste', 'transcribe', 'transcribeSegments', 'startDedicatedServer', 'apiKey', 'hfToken', 'hfCliToken', 'tokenSources', 'cleanupProviders', 'downloadModel', 'engineStatus', 'startServer', 'stopServer', 'getSettings', 'saveSettings'].sort(),
+      ['init', 'engineInstalled', 'storedSettings', 'dictate', 'paste', 'transcribe', 'transcribeSegments', 'startDedicatedServer', 'apiKey', 'hfToken', 'hfCliToken', 'tokenSources', 'cleanupProviders', 'downloadModel', 'engineStatus', 'startServer', 'stopServer', 'parkServer', 'getSettings', 'saveSettings'].sort(),
     );
   });
 
@@ -216,6 +216,55 @@ describe('engineStatus', () => {
     expect(fs.existsSync(pidFile)).toBe(false);
     await vi.waitFor(() => expect(d.engineStatus()).toEqual({ state: 'stopped' }));
     expect(seen).toEqual(['loading', 'ready', 'stopped']);
+  });
+
+  it('일부러 내리면(parkServer) 서버는 내려도 ready 그대로, 필요할 때 다시 띄우면 loading → ready, 그 뒤 정말 끄면 stopped (결정 87)', async () => {
+    putModel();
+    const d = make();
+    const seen: string[] = [];
+    d.init({ onEngineStatus: (s) => seen.push(s.state) });
+    await d.startServer();
+    const pidFile = path.join(userData, 'whisper-server.pid');
+    seen.length = 0;
+    expect(d.parkServer()).toBe(true);
+    expect(fs.existsSync(pidFile)).toBe(false);
+    await vi.waitFor(() => expect(d.engineStatus()).toEqual({ state: 'ready' }));
+    await new Promise((r) => setTimeout(r, 100)); // 내린 서버가 끝난 알림('exit')까지
+    expect(seen.every((s) => s === 'ready')).toBe(true);
+    expect(seen.length).toBeGreaterThan(0);
+    seen.length = 0;
+    await d.startServer(); // fn 받아쓰기처럼 필요할 때 — 포트를 고르는 사이에도 '꺼짐'이 끼지 않는다
+    expect(seen).toEqual(['loading', 'ready']);
+    expect(d.engineStatus()).toEqual({ state: 'ready' });
+    d.stopServer();
+    await vi.waitFor(() => expect(d.engineStatus()).toEqual({ state: 'stopped' }));
+  });
+
+  it('정말 끄면(stopServer) 일부러 내린 표시도 풀려 stopped', async () => {
+    putModel();
+    const d = make();
+    d.init({ onEngineStatus: () => {} });
+    await d.startServer();
+    d.parkServer();
+    d.stopServer();
+    await vi.waitFor(() => expect(d.engineStatus()).toEqual({ state: 'stopped' }));
+  });
+
+  it('받아쓰는 중이면(서버를 띄우며 기다리는 중 포함) parkServer는 내리지 않고 false, 끝난 뒤에는 내린다 (결정 87)', async () => {
+    vi.stubEnv('FAKE_DELAY', '300');
+    putModel();
+    const d = make();
+    d.init({ onEngineStatus: () => {} });
+    const wav = path.join(root, 'a.wav');
+    fs.writeFileSync(wav, Buffer.alloc(44 + 320));
+    const dictating = d.transcribe(wav, { language: 'ko' }).catch((e: Error) => e); // 가짜 서버는 JSON이 아닌 'ok'로 답한다 — 끝나기만 보면 된다
+    await vi.waitFor(() => expect(d.engineStatus().state).toBe('loading'));
+    expect(d.parkServer()).toBe(false);
+    expect(d.engineStatus().state).toBe('loading'); // 내리지 않았다
+    const out = await dictating;
+    expect(String(out)).not.toContain('시작하지 못했습니다'); // 서버가 내려져 실패한 것이 아니다
+    expect(d.engineStatus()).toEqual({ state: 'ready' });
+    expect(d.parkServer()).toBe(true);
   });
 });
 
