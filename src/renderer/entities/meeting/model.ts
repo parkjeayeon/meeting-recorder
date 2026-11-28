@@ -25,6 +25,8 @@ export interface MeetingItem {
     readonly declined?: boolean;
     readonly estimate?: number;
   } | null;
+  /** 어디서 왔는지 (본체 history.mts의 sourceOf) — 폰 녹음이거나 여러 파일을 이어 붙여 가져온 회의만 */
+  readonly source?: { readonly kind: 'phone'; readonly files: number; readonly gapsSec: readonly number[] } | { readonly kind: 'import'; readonly files: number };
 }
 type Minutes = MeetingItem['minutes'];
 
@@ -84,3 +86,18 @@ export function busyShort(m: Minutes): string {
 
 /** 지금 바로 압축할 수 있나: 회의록이 있고 확인을 마친(확정) 원본 WAV, 그대로 두기를 고르지 않음 */
 export const canCompressNow = (r: MeetingItem): boolean => Boolean(r.minutes?.status === 'done' && r.review?.finalized && r.audio?.wav && r.audio.supported && !r.audio.declined);
+
+/** 이어 붙인 두 파일 사이 간격의 말: 분 단위 반올림, 1분 미만, 겹치면(음수) 겹침 */
+export function gapText(sec: number): string {
+  if (sec < 0) return '겹침';
+  if (sec < 60) return '1분 미만';
+  return `${Math.round(sec / 60)}분`;
+}
+
+/** 회의 머리의 출처 한 조각 ("폰 녹음 · 파일 3개 이어 붙임", 툴팁 "간격 4분 · 7분"). 출처가 없으면 null */
+export function sourceTag(src: MeetingItem['source']): { readonly text: string; readonly title: string | null } | null {
+  if (!src) return null;
+  const joined = src.files > 1 ? ` · 파일 ${src.files}개 이어 붙임` : '';
+  if (src.kind === 'phone') return { text: `폰 녹음${joined}`, title: src.gapsSec.length ? `간격 ${src.gapsSec.map(gapText).join(' · ')}` : null };
+  return src.files > 1 ? { text: `가져온 녹음${joined}`, title: null } : null;
+}

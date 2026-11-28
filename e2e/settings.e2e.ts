@@ -46,17 +46,21 @@ test('설정 · 폰 녹음 받을 폴더와 스위치', async ({ page, called })
   const settings = page.getByRole('dialog', { name: '설정', exact: true });
   await settings.getByRole('button', { name: '폰 녹음', exact: true }).click();
   const saves = async () => (await called('dictSaveSettings')).map(([patch]) => patch);
-  await test.step('처음: 폴더 없음, 두 스위치 잠김', async () => {
-    await expect(settings.locator('#inboxDirPath')).toHaveText('아직 고르지 않았습니다');
+  await test.step('처음: 폴더 없음(2단계는 만들기·직접 고르기), 두 스위치 잠김', async () => {
+    await expect(settings.locator('#folderNote')).toHaveText('내 드라이브에 MeetingRecorder 폴더를 만들고 지켜보기를 켭니다. 이미 있으면 그 폴더를 씁니다.');
+    await expect(settings.getByRole('button', { name: '직접 고르기…', exact: true })).toBeVisible();
     await expect(settings.locator('#inboxEnabled')).toBeDisabled();
     await expect(settings.locator('#inboxCopyMinutes')).toBeDisabled();
     await expect(settings.getByRole('button', { name: '열기', exact: true })).toBeHidden();
   });
-  await test.step('폴더를 고르면 저장되고 ~로 보이며 지켜보기만 풀림', async () => {
-    await settings.getByRole('button', { name: '폴더 고르기…', exact: true }).click();
+  await test.step('직접 고르면 저장되고 2단계에 ~로 보이며(툴팁 전체) 지켜보기만 풀림', async () => {
+    await settings.getByRole('button', { name: '직접 고르기…', exact: true }).click();
     await expect.poll(saves).toEqual([{ inboxDir: '/Users/me/Google Drive/폰 녹음' }]);
-    await expect(settings.locator('#inboxDirPath')).toHaveText('~/Google Drive/폰 녹음');
-    await expect(settings.getByRole('button', { name: '변경…', exact: true }).last()).toBeVisible();
+    await expect(settings.locator('#folderState')).toHaveText('준비됨');
+    await expect(settings.locator('#folderNote')).toHaveText('~/Google Drive/폰 녹음');
+    await expect(settings.locator('#folderNote')).toHaveAttribute('title', '/Users/me/Google Drive/폰 녹음');
+    await expect(settings.getByRole('button', { name: '직접 고르기…', exact: true })).toBeHidden();
+    await expect(settings.getByRole('button', { name: '변경…', exact: true })).toBeVisible();
     await expect(settings.locator('#inboxEnabled')).toBeEnabled();
     await expect(settings.locator('#inboxCopyMinutes')).toBeDisabled();
   });
@@ -71,11 +75,12 @@ test('설정 · 폰 녹음 받을 폴더와 스위치', async ({ page, called })
     await expect(settings.locator('#inboxStatus')).not.toHaveClass(/bad/);
   });
   await test.step('열기는 본체에, 선택 해제는 폴더와 두 스위치를 한 번에 끔', async () => {
-    await settings.getByRole('button', { name: '열기', exact: true }).last().click();
+    await settings.getByRole('button', { name: '열기', exact: true }).click();
     await expect.poll(() => called('openInbox')).toEqual([[]]);
     await settings.getByRole('button', { name: '선택 해제', exact: true }).click();
     await expect.poll(async () => (await saves()).at(-1)).toEqual({ inboxDir: null, inboxEnabled: false, inboxCopyMinutes: false });
-    await expect(settings.locator('#inboxDirPath')).toHaveText('아직 고르지 않았습니다');
+    await expect(settings.locator('#folderNote')).toHaveText('내 드라이브에 MeetingRecorder 폴더를 만들고 지켜보기를 켭니다. 이미 있으면 그 폴더를 씁니다.');
+    await expect(settings.getByRole('button', { name: '변경…', exact: true })).toBeHidden();
     await expect(settings.locator('#inboxEnabled')).toBeDisabled();
     await expect(settings.locator('#inboxEnabled')).not.toBeChecked();
     await expect(settings.locator('#inboxCopyMinutes')).not.toBeChecked();
@@ -100,9 +105,9 @@ test('설정 · 폰 녹음 — Drive에 MeetingRecorder 폴더 만들기 (결정
     await settings.getByRole('button', { name: 'Drive에 MeetingRecorder 폴더 만들기', exact: true }).click();
     await expect.poll(() => called('createDriveFolder')).toEqual([[root]]);
     await expect(settings.locator('#folderState')).toHaveText('준비됨');
-    await expect(settings.locator('#folderNote')).toHaveText('MeetingRecorder 폴더로 받습니다. 아래에서 바꾸거나 해제할 수 있습니다.');
+    await expect(settings.locator('#folderNote')).toHaveText('~/Library/CloudStorage/GoogleDrive-me@example.com/내 드라이브/MeetingRecorder');
     await expect(settings.getByRole('button', { name: 'Drive에 MeetingRecorder 폴더 만들기', exact: true })).toBeHidden();
-    await expect(settings.locator('#inboxDirPath')).toHaveText('~/Library/CloudStorage/GoogleDrive-me@example.com/내 드라이브/MeetingRecorder');
+    await expect(settings.getByRole('button', { name: '변경…', exact: true })).toBeVisible();
     await expect(settings.locator('#inboxEnabled')).toBeChecked();
     await expect(settings.locator('#inboxCopyMinutes')).toBeEnabled();
     await expect(settings.locator('#inboxStatus')).toHaveText('지켜보는 중 · 마지막 확인 오후 3:12');
@@ -157,13 +162,13 @@ for (const [kind, pill, note] of [
 
 test.describe(() => {
   test.use({ stub: { STUB_INBOX: 'overlap' } });
-  test('설정 · 폰 녹음 — 녹음 폴더와 겹치는 폴더는 저장하지 않음 (고르기·만들기)', async ({ page, called }) => {
+  test('설정 · 폰 녹음 — 녹음 폴더와 겹치는 폴더는 저장하지 않음 (직접 고르기·만들기, 이유는 2단계에)', async ({ page, called }) => {
     await page.getByRole('button', { name: /^설정/ }).first().click();
     const settings = page.getByRole('dialog', { name: '설정', exact: true });
     await settings.getByRole('button', { name: '폰 녹음', exact: true }).click();
-    await settings.getByRole('button', { name: '폴더 고르기…', exact: true }).click();
-    await expect(settings.locator('#inboxDirError')).toHaveText('녹음 폴더와 겹치는 폴더는 고를 수 없습니다.');
-    await expect(settings.locator('#inboxDirPath')).toHaveText('아직 고르지 않았습니다');
+    await settings.getByRole('button', { name: '직접 고르기…', exact: true }).click();
+    await expect(settings.locator('#folderError')).toHaveText('녹음 폴더와 겹치는 폴더는 고를 수 없습니다.');
+    await expect(settings.locator('#folderState')).toBeHidden();
     await settings.getByRole('button', { name: 'Drive에 MeetingRecorder 폴더 만들기', exact: true }).click();
     await expect(settings.locator('#folderError')).toHaveText('녹음 폴더와 겹치는 폴더는 고를 수 없습니다.');
     await expect(settings.locator('#folderState')).toBeHidden();
@@ -177,16 +182,26 @@ for (const [kind, text, bad] of [
 ] as const) {
   test.describe(() => {
     test.use({ stub: { STUB_INBOX_STATUS: kind } });
-    test(`설정 · 폰 녹음 — 지켜보기 상태 (${kind})`, async ({ page }) => {
+    test(`설정 · 폰 녹음 — 지켜보기 상태 (${kind})`, async ({ page, called }) => {
       await page.getByRole('button', { name: /^설정/ }).first().click();
       const settings = page.getByRole('dialog', { name: '설정', exact: true });
       await settings.getByRole('button', { name: '폰 녹음', exact: true }).click();
       await expect(settings.locator('#inboxStatus')).toBeHidden(); // 지켜보기가 꺼져 있으면 숨김
-      await settings.getByRole('button', { name: '폴더 고르기…', exact: true }).click();
+      await settings.getByRole('button', { name: '직접 고르기…', exact: true }).click();
       await settings.locator('#inboxEnabled').click();
       await expect(settings.locator('#inboxStatus')).toHaveText(text);
-      if (bad) await expect(settings.locator('#inboxStatus')).toHaveClass(/bad/);
-      else await expect(settings.locator('#inboxStatus')).toHaveAttribute('title', '새 녹음 4.m4a: 변환하지 못했습니다');
+      const retry = settings.getByRole('button', { name: '다시 시도', exact: true });
+      if (bad) {
+        await expect(settings.locator('#inboxStatus')).toHaveClass(/bad/);
+        await expect(retry).toBeHidden();
+      } else {
+        await expect(settings.locator('#inboxStatus')).toHaveAttribute('title', '새 녹음 4.m4a: 변환하지 못했습니다');
+        // 다시 시도 (결정 87): 본체에 맡기고, 본체가 알린 상태로 실패가 사라지면 버튼도 사라진다
+        await retry.click();
+        await expect.poll(() => called('inboxRetry')).toEqual([[]]);
+        await expect(settings.locator('#inboxStatus')).toHaveText('지켜보는 중 · 마지막 확인 오후 3:12 · 기다리는 파일 2개');
+        await expect(retry).toBeHidden();
+      }
     });
   });
 }

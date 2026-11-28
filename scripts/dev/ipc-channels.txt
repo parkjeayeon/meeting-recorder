@@ -38,6 +38,7 @@ handle inbox:chooseDir
 handle inbox:createDriveFolder
 handle inbox:drive
 on inbox:open
+handle inbox:retry
 handle inbox:status
 handle meeting:compress
 handle meeting:compressDecline

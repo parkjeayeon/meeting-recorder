@@ -979,6 +979,11 @@ button.who:hover { color: var(--ink); text-decoration: underline; text-underline
   .step-note.bad { color: var(--accent); }
   .step-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
   .step-acts select { height: 28px; max-width: 240px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--panel); font-size: 12.5px; }
+  .step-note.path { overflow-wrap: anywhere; } /* 고른 받을 폴더 경로 — Drive 경로는 길어 어디서든 줄을 바꾼다 */
+  /* 지켜보기 상태 한 줄과 그 옆 '다시 시도' (가져오지 못한 파일이 있을 때만) */
+  .field-text .inbox-status > span { display: inline; margin: 0; }
+  .inbox-status button { margin-left: 8px; font-size: 12.5px; }
+  .inbox-status button:disabled { color: var(--ink-3); text-decoration: none; cursor: default; }
   .notes { margin: 10px 0 0; padding-left: 18px; color: var(--ink-3); font-size: 12.5px; }
   .notes li { margin: 3px 0; }
   .accounts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }

@@ -16,6 +16,7 @@ const read = (f) => {
   }
 };
 // STUB_FOLDER=denied: macOS가 녹음 폴더 접근을 막은 상태 · STUB_MINUTES=offline: 인터넷이 끊겨 회의록 쓰기에서 멈춘 상태
+// STUB_SOURCE=phone: 폰 녹음 파일 셋을 이어 붙인 회의 (회의 머리의 출처, 결정 87)
 const denied = process.env.STUB_FOLDER === 'denied';
 const minutes = process.env.STUB_MINUTES === 'offline'
   ? { status: 'error', stage: 'write', offline: true, error: 'fetch failed', speakers: 2 }
@@ -25,6 +26,7 @@ const meeting = dir && !denied && {
   minutes,
   summary: '배포 일정과 QA 범위를 정리한 예시 회의입니다.',
   review: { open: 1, total: 1, finalized: false },
+  ...(process.env.STUB_SOURCE === 'phone' ? { source: { kind: 'phone', files: 3, gapsSec: [240, 420] } } : {}),
 };
 // 재생 막대용 예시: 두 사람이 번갈아 말하고, 10:00~11:20은 말소리는 있는데 녹취가 없는 구간
 const stubSpeech = () => {
@@ -39,6 +41,8 @@ const stubSpeech = () => {
 const noop = () => {};
 let meetingChangedCb = noop;
 let dictSettingsCb = noop;
+let inboxStatusCb = null;
+let retried = false; // 다시 시도를 누른 뒤 (STUB_INBOX_STATUS=failed의 실패가 사라진다)
 const impl = {
   info: async () => ({ recordingsDir: '/Users/me/Documents/MeetingRecorder', defaultRecordingsDir: '/Users/me/Documents/MeetingRecorder' }),
   history: async () => {
@@ -77,6 +81,14 @@ const impl = {
   chooseInbox: async () => (process.env.STUB_INBOX === 'overlap' ? { ok: false, reason: 'overlap' } : { ok: true, dir: '/Users/me/Google Drive/폰 녹음' }),
   // 지켜보기 상태 · STUB_INBOX_STATUS=failed: 기다리는 파일 2개·가져오지 못한 파일 1개, =error: 폴더를 못 읽음 (기본은 막 켠 지켜보기)
   inboxStatus: async () => inboxStatus(),
+  onInboxStatus: (cb) => { inboxStatusCb = cb; },
+  // 가져오지 못한 파일 다시 시도: 본체처럼 실패를 지우고 바로 살핀 상태를 알린다 (결정 87)
+  inboxRetry: async () => {
+    const n = inboxStatus().failed.length;
+    retried = true;
+    if (inboxStatusCb) setTimeout(() => inboxStatusCb(inboxStatus()), 0);
+    return n;
+  },
   // Google Drive 데스크톱 앱 · STUB_DRIVE=none: 설치 안 됨, =installed: 로그인 필요, =two: 계정 둘 (기본 one: 계정 하나)
   inboxDrive: async () => stubDrive(),
   // 내 드라이브/MeetingRecorder 만들기: 본체처럼 저장하고 dict:settingsChanged를 보낸다 · STUB_INBOX=overlap이면 겹침
@@ -312,7 +324,7 @@ const stubDrive = () => {
 };
 const inboxStatus = () => {
   const lastScanAt = new Date(2026, 10, 28, 15, 12).toISOString();
-  if (process.env.STUB_INBOX_STATUS === 'failed') return { state: 'watching', lastScanAt, waiting: 2, processed: 3, failed: [{ name: '새 녹음 4.m4a', error: '변환하지 못했습니다' }] };
+  if (process.env.STUB_INBOX_STATUS === 'failed') return { state: 'watching', lastScanAt, waiting: 2, processed: retried ? 4 : 3, failed: retried ? [] : [{ name: '새 녹음 4.m4a', error: '변환하지 못했습니다' }] };
   if (process.env.STUB_INBOX_STATUS === 'error') return { state: 'error', lastScanAt, waiting: 0, processed: 0, error: '받을 폴더가 없습니다. 폴더가 옮겨졌거나 Google Drive가 꺼져 있는지 확인하세요.', failed: [] };
   return dictStore.inboxEnabled && dictStore.inboxDir ? { state: 'watching', lastScanAt, waiting: 0, processed: 0, failed: [] } : { state: 'off', lastScanAt: null, waiting: 0, processed: 0, failed: [] };
 };

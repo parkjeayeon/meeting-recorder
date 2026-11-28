@@ -9,7 +9,7 @@ import { MeetingPage, type MeetingCommands, type MeetingView } from './index.ts'
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const base = (over: Partial<MeetingView>): MeetingView => ({
   version: 1, gone: null,
-  head: { title: '배포 회의', when: '2026년 11월 1일 (일) 23:00', length: '30:00', speakers: 2, speakersHint: null, review: { finalized: false, open: 2 }, provider: 'Claude Code', model: null, audio: null, diarizeError: null },
+  head: { title: '배포 회의', when: '2026년 11월 1일 (일) 23:00', length: '30:00', speakers: 2, speakersHint: null, review: { finalized: false, open: 2 }, provider: 'Claude Code', model: null, audio: null, origin: null, diarizeError: null },
   menu: { minutes: true, remake: true, busy: false, transcript: true, compress: { bytes: 689e6, estimate: 86e6 }, compressBusy: false, speakersValue: '3' },
   speakerBar: null, player: null, compress: null, state: null, tabs: [['minutes', '회의록', null], ['review', '확인 필요', '2']], tab: 'minutes', body: { kind: 'none' }, chat: null, flowChat: null, ...over,
 });
@@ -41,6 +41,19 @@ describe('회의 페이지', () => {
     act(() => btn('확인 필요').click());
     expect(commands.setTab).toHaveBeenCalledWith('review');
     expect(commands.setFindScope).toHaveBeenCalled();
+  });
+
+  it('어디서 왔는지: 출처가 있으면 메타 줄 끝(녹음 크기 뒤)에 한 조각과 간격 툴팁, 없으면 조각 없음 (결정 87)', () => {
+    const tags = () => [...document.querySelectorAll('.meet-meta .tag')].map((t) => [t.textContent, t.getAttribute('title')]);
+    mount(base({}));
+    expect(tags().some(([t]) => t?.includes('녹음 ·') || t?.startsWith('폰 녹음'))).toBe(false);
+    document.body.innerHTML = '';
+    const head = { ...base({}).head!, audio: '녹음 12MB', origin: { text: '폰 녹음 · 파일 3개 이어 붙임', title: '간격 4분 · 7분' } };
+    mount(base({ head }));
+    expect(tags().slice(-2)).toEqual([['녹음 12MB', null], ['폰 녹음 · 파일 3개 이어 붙임', '간격 4분 · 7분']]);
+    document.body.innerHTML = '';
+    mount(base({ head: { ...head, origin: { text: '폰 녹음', title: null } } }));
+    expect(tags().at(-1)).toEqual(['폰 녹음', null]);
   });
 
   it('더 보기 메뉴: 압축 크기, 밖을 누르면 닫힘, 다시 만들기는 고른 참석 인원으로', async () => {

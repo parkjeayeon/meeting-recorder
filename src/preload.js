@@ -31,6 +31,9 @@ const recorderApi = {
   inboxStatus: () => ipcRenderer.invoke('inbox:status'),
   /** @param {(s: InboxStatus) => void} cb */
   onInboxStatus: (cb) => ipcRenderer.on('inbox:statusChanged', (_e, s) => cb(s)),
+  /** 가져오지 못한 파일 중 받을 폴더에 남아 있는 것을 다시 시도하고 바로 살핀다 (결정 87). 바뀐 상태는 inbox:statusChanged로 온다
+   * @returns {Promise<number>} 다시 시도한 파일 수 */
+  inboxRetry: () => ipcRenderer.invoke('inbox:retry'),
   /** Google Drive 데스크톱 앱과 로그인된 계정마다 내 드라이브 폴더 (결정 86). 부를 때마다 새로 본다
    * @returns {Promise<{ installed: boolean, drives: { account: string, root: string }[] }>} */
   inboxDrive: () => ipcRenderer.invoke('inbox:drive'),

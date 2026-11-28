@@ -110,7 +110,12 @@
               <div class="step-acts" id="folderActs">
                 <select id="driveAccount" aria-label="폴더를 만들 Google 계정" hidden></select>
                 <button class="btn small primary" id="driveCreate" disabled>Drive에 MeetingRecorder 폴더 만들기</button>
-                <button class="link" id="inboxPick">다른 폴더 직접 고르기…</button>
+                <button class="link" id="inboxPick">직접 고르기…</button>
+              </div>
+              <div class="step-acts" id="folderSet" hidden>
+                <button class="btn small" id="inboxOpen"><svg><use href="#i-folder"/></svg>열기</button>
+                <button class="btn small" id="inboxChoose">변경…</button>
+                <button class="btn small ghost" id="inboxClear">선택 해제</button>
               </div>
               <span class="step-note bad" id="folderError" role="status" hidden></span>
             </li>
@@ -122,15 +127,7 @@
         </div>
 
         <div class="field">
-          <div class="field-text"><b>받을 폴더</b><span id="inboxDirPath">아직 고르지 않았습니다</span><span class="bad" id="inboxDirError" role="status" hidden></span></div>
-          <div class="field-acts">
-            <button class="btn small" id="inboxOpen" hidden><svg><use href="#i-folder"/></svg>열기</button>
-            <button class="btn small" id="inboxChoose">폴더 고르기…</button>
-            <button class="btn small ghost" id="inboxClear" hidden>선택 해제</button>
-          </div>
-        </div>
-        <div class="field">
-          <div class="field-text"><b>폴더 지켜보기</b><span id="inboxEnabledHint">먼저 받을 폴더를 고르세요.</span><span id="inboxStatus" role="status" hidden></span></div>
+          <div class="field-text"><b>폴더 지켜보기</b><span id="inboxEnabledHint">먼저 위에서 받을 폴더를 정하세요.</span><span class="inbox-status" id="inboxStatusLine" hidden><span id="inboxStatus" role="status" hidden></span><button class="link" id="inboxRetry" hidden>다시 시도</button></span></div>
           <label class="switch"><input type="checkbox" id="inboxEnabled" disabled /><i></i></label>
         </div>
         <div class="field">

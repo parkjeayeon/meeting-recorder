@@ -177,3 +177,19 @@ test('회의 페이지 · 액션 할 일 체크', async ({ page, go, id, dir, ca
     expect((await called('toggleAction'))[0].slice(1, 3)).toEqual(['a1', true]);
   });
 });
+
+test.describe(() => {
+  test.use({ stub: { STUB_SOURCE: 'phone' } });
+  test('회의 페이지 · 폰 녹음에서 온 회의는 머리에 출처와 간격 (결정 87)', async ({ page, go, id }) => {
+    await go(`#meeting/${id}`);
+    const tag = page.locator('.meet-meta .tag', { hasText: '폰 녹음' });
+    await expect(tag).toHaveText('폰 녹음 · 파일 3개 이어 붙임');
+    await expect(tag).toHaveAttribute('title', '간격 4분 · 7분');
+  });
+});
+
+test('회의 페이지 · 이 Mac에서 녹음한 회의는 출처 조각이 없다', async ({ page, go, id }) => {
+  await go(`#meeting/${id}`);
+  await expect(page.locator('.meet-head h1')).toBeVisible();
+  await expect(page.locator('.meet-meta .tag', { hasText: /폰 녹음|가져온 녹음/ })).toHaveCount(0);
+});

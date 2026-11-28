@@ -157,7 +157,15 @@ export function start(deps: StartDeps): void {
   });
 
   // ── 회의록 ──────────────────────────────────────────────────────────────
-  const minutesRun = createMinutesRun({ minutes, isOnline: () => net.isOnline(), send, sendOverlay: windows.sendOverlay, onActiveChange: () => keepAwake.update() });
+  // 회의를 녹취하는 동안은 받아쓰기 서버를 내리고, 끝나면 받아쓰기가 켜져 있을 때 다시 띄운다 (결정 87)
+  const minutesRun = createMinutesRun({
+    minutes,
+    isOnline: () => net.isOnline(),
+    send,
+    sendOverlay: windows.sendOverlay,
+    onActiveChange: () => keepAwake.update(),
+    dictation: { stopServer: () => dictation.stopServer(), startServer: () => dictation.startServer(), enabled: () => dictation.getSettings().enabled },
+  });
   const { activeMinutes, waitingOnline, waitForOnline } = minutesRun;
   registerMeeting(ipcMain, {
     recordingsDir: folders.recordingsDir,
@@ -269,6 +277,7 @@ export function start(deps: StartDeps): void {
     dialog,
     shell,
     status: inboxWatch.status,
+    retry: inboxWatch.retry,
     drive: () => platform.cloudDrive.find(),
     saveSettings: (patch) => settingsHandle.save(patch),
   });

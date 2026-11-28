@@ -117,11 +117,13 @@ function folderName(d: Date): string {
 // files: 가져올 녹음 파일 (이름 순서대로 이어 붙인다), recordingsDir: 녹음 폴더 → 만든 회의 폴더.
 // notes: 녹음에 담기지 않은 내용(회의록에 '녹음 외 메모'로), speakers: 참석 인원,
 // startedAt: 확인 창에서 사용자가 정한 회의 시각 (없거나 있을 수 없는 값이면 짐작),
-// keepOrder: 이름 순으로 다시 놓지 않고 받은 순서대로 이어 붙인다 (폰 녹음 받을 폴더가 녹음 시각 순으로 넘긴다, 결정 85)
+// keepOrder: 이름 순으로 다시 놓지 않고 받은 순서대로 이어 붙인다 (폰 녹음 받을 폴더가 녹음 시각 순으로 넘긴다, 결정 85),
+// meta: 처음 쓰는 meta.json에 같이 넣을 키 (폰 녹음의 inbox — 회의가 목록에 나타나는 순간 출처도 함께 있게, 결정 87).
+// 이 파일이 쓰는 키(mode·files·imported 등)와 이름이 같으면 이 파일의 값을 둔다
 export async function importAudio(
   files: string[],
   recordingsDir: string,
-  { notes = '', speakers = null, startedAt: chosen = null, keepOrder = false }: { notes?: string; speakers?: number | null; startedAt?: string | null; keepOrder?: boolean } = {},
+  { notes = '', speakers = null, startedAt: chosen = null, keepOrder = false, meta: extra = {} }: { notes?: string; speakers?: number | null; startedAt?: string | null; keepOrder?: boolean; meta?: Record<string, unknown> } = {},
 ): Promise<string> {
   if (!files.length) throw new Error('가져올 파일이 없습니다');
   const bad = files.find((f) => !EXTS.includes(path.extname(f).toLowerCase()));
@@ -182,11 +184,12 @@ export async function importAudio(
       return s;
     });
     // meta.json을 마지막에 써야 목록에 나타난다 (그 전에는 만드는 중인 폴더로 보고 건너뛴다)
-    const meta = {
+    const base: Record<string, unknown> = {
       mode: 'meeting', sampleRate: rate, bitDepth: 16, startedAt, endedAt: new Date(startedAt.getTime() + total * 1000),
       devices: null, files: { mic: { file: 'mic.wav', durationSec: Number(total.toFixed(2)) } }, imported: sources,
       ...(speakers ? { speakers } : {}), ...(notes.trim() ? { notes: notes.trim().slice(0, 4000) } : {}),
     };
+    const meta = { ...base, ...Object.fromEntries(Object.entries(extra).filter(([k]) => !(k in base))) };
     writeJsonAtomic(path.join(dir, 'meta.json'), meta);
     return dir;
   } catch (err) {
