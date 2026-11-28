@@ -203,6 +203,7 @@ function Panel({ v }: { v: StepView }) {
         <div className="ob-tip"><kbd>⌘K</kbd><span>회의·받아쓰기 검색과 바로가기</span></div>
         <div className="ob-tip"><kbd>⌘,</kbd><span>설정</span></div>
         <div className="ob-tip"><Icon id="i-book" /><span>자주 틀리는 이름은 사전에 넣어 두세요</span></div>
+        <div className="ob-tip"><Icon id="i-phone" /><span>폰으로 녹음한 회의도 받을 수 있습니다 · 설정 › 폰 녹음</span></div>
       </div>;
   }
 }
