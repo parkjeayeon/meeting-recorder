@@ -13,6 +13,7 @@ let made: { dir: string; speakers: number | null | undefined; resume: boolean | 
 let online: boolean;
 let resumable: Set<string>;
 let run: MinutesRun;
+let changes: number[]; // onActiveChange가 불릴 때 만드는 회의 수
 
 // n번째로 시작한 회의록 만들기의 단계 알림
 const stageOf = (n: number): OnStage => {
@@ -35,6 +36,7 @@ beforeEach(() => {
   made = [];
   online = true;
   resumable = new Set();
+  changes = [];
   run = createMinutesRun({
     minutes: {
       makeMinutes: async (dir, opts = {}) => void made.push({ dir, speakers: opts.speakers, resume: opts.resume, onStage: opts.onStage ?? (() => {}) }),
@@ -43,6 +45,7 @@ beforeEach(() => {
     isOnline: () => online,
     send: (channel, payload) => void sent.push([channel, payload]),
     sendOverlay: (channel, payload) => void overlay.push([channel, payload]),
+    onActiveChange: () => void changes.push(run.activeMinutes.size),
   });
 });
 
@@ -163,5 +166,23 @@ describe('회의록 실행 — 녹음 중 미리 받아쓰기 뒤에 (결정 83)
     await own.runMinutes(dir, null);
     expect((seen[0] as { after?: unknown }).after).toBe(after);
     expect(seen[1]).not.toHaveProperty('after');
+  });
+});
+
+describe('만드는 회의가 늘거나 줄면 알린다 (처리하는 동안 잠자기 막기, 결정 86)', () => {
+  it('시작할 때·끝날 때(done·error·empty) 한 번씩, 중간 단계나 같은 끝 알림을 또 받아도 더 알리지 않는다, 짧은 회의는 알리지 않음', async () => {
+    const a = meeting('2026-01-01_09-00-00_meeting', { mic: { durationSec: 600 } });
+    const b = meeting('2026-01-01_10-00-00_meeting', { mic: { durationSec: 600 } });
+    await run.runMinutes(meeting('2026-01-01_08-00-00_meeting', { mic: { durationSec: 3 } }));
+    expect(changes).toEqual([]);
+    await run.runMinutes(a);
+    await run.runMinutes(b);
+    expect(changes).toEqual([1, 2]);
+    stageOf(0)({ dir: a, status: 'transcribe' });
+    stageOf(0)({ dir: a, status: 'done', title: 't' });
+    stageOf(0)({ dir: a, status: 'done', title: 't' });
+    expect(changes).toEqual([1, 2, 1]);
+    stageOf(1)({ dir: b, status: 'empty' });
+    expect(changes).toEqual([1, 2, 1, 0]);
   });
 });

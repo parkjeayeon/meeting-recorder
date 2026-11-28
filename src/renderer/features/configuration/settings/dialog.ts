@@ -1,8 +1,9 @@
 // 설정 창 틀: 탭 고르기·열기·닫기, 칸을 열 때 그 칸을 새로 읽기, '처음 설정 다시 보기'.
-// 열 때 새로 읽는 일은 그 칸 역할의 명령으로만 부른다 (권한 그리기, 엔진 목록 그리기, 사용량 읽기, 계정·토큰 그리기).
+// 열 때 새로 읽는 일은 그 칸 역할의 명령으로만 부른다 (권한 그리기, 엔진 목록 그리기, 사용량 읽기, 계정·토큰 그리기, 폰 녹음의 Drive 상태 읽기).
 import type { AccountsRole } from './accounts.ts';
 import type { CleanupRole } from './cleanup.ts';
 import type { PermissionsRole } from './permissions.ts';
+import type { PhoneRole } from './phone.ts';
 import type { SetupRole } from './setup.ts';
 import type { SettingsCtx, SettingsDeps } from './state.ts';
 
@@ -15,7 +16,7 @@ export interface DialogRole {
 export function createDialog(
   ctx: SettingsCtx,
   { closePalette, rerunOnboarding }: Pick<SettingsDeps, 'closePalette' | 'rerunOnboarding'>,
-  sections: { permissions: Pick<PermissionsRole, 'render'>; setup: Pick<SetupRole, 'render'>; cleanup: Pick<CleanupRole, 'loadUsage'>; accounts: Pick<AccountsRole, 'render'> },
+  sections: { permissions: Pick<PermissionsRole, 'render'>; setup: Pick<SetupRole, 'render'>; cleanup: Pick<CleanupRole, 'loadUsage'>; accounts: Pick<AccountsRole, 'render'>; phone: Pick<PhoneRole, 'readDrive'> },
 ): DialogRole {
   const { api, settingsStore, issues, dialog } = ctx;
   const renderPerms = () => sections.permissions.render();
@@ -35,6 +36,7 @@ export function createDialog(
     if (sec === 'perms') renderPerms();
     if (sec === 'engine') api.setupStatus().then(renderSetup);
     if (sec === 'cleanup') settingsStore.refreshProviders(true).then(() => loadUsage());
+    if (sec === 'phone') void sections.phone.readDrive();
     if (sec === 'accounts') {
       for (const r of dialog.querySelectorAll<HTMLElement>('[data-result]')) r.textContent = '';
       renderConnections();

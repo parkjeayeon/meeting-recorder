@@ -57,5 +57,7 @@ export function createUnsupported(os: NodeJS.Platform): Platform {
       askMicAtLaunch: false,
       micAccessFromSystem: false,
     },
+    // Windows 판 Google Drive는 G: 같은 드라이브 문자로 붙어 모양이 다르다 — 그때 따로 만든다. 지금은 찾지 않는다
+    cloudDrive: { find: () => ({ installed: false, drives: [] }) },
   };
 }

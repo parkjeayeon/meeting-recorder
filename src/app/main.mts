@@ -4,7 +4,7 @@
 // 여기는 Electron을 가져오지 않는다(타입만). 불러올 때 하던 일(Chromium 스위치, exit 처리, IPC 처리기 등록, rec:// 등록,
 // 한 번만 실행·whenReady·activate·before-quit)은 start() 안에서 예전 순서대로 한 번에 한다.
 // 구역마다 자기 상태를 갖는다: 녹음 폴더·설정 백업(folders), 창 둘(windows), 메뉴바(tray), 녹음(recording), 받아쓰기 처리(dictation-run),
-// 회의록 실행(minutes-run), fn 키 도우미(fn-keys), 파일 지켜보기(watch), 폰 녹음 받을 폴더 지켜보기(inbox-watch). 여기서 갖는 것은 끝내는 중인지(quitting)뿐이다.
+// 회의록 실행(minutes-run), fn 키 도우미(fn-keys), 파일 지켜보기(watch), 폰 녹음 받을 폴더 지켜보기(inbox-watch), 처리하는 동안 잠자기 막기(keep-awake). 여기서 갖는 것은 끝내는 중인지(quitting)뿐이다.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,6 +18,7 @@ import { registerOnboarding, type OnboardingState } from './onboarding.mjs';
 import { registerRecordingsFolder } from './recordings.mjs';
 import { registerInbox } from './inbox.mjs';
 import { createInboxWatch } from './inbox-watch.mjs';
+import { createKeepAwake } from './keep-awake.mjs';
 import * as importAudio from '../meeting/import-audio.mjs';
 import { createFolders, readJson } from './folders.mjs';
 import { registerWindows } from './windows.mjs';
@@ -50,7 +51,7 @@ export function start(deps: StartDeps): void {
   const { dictation, minutes, compress, setup, srcDir } = deps;
   const usageMod = deps.usage;
   const askMod = deps.ask;
-  const { app, BrowserWindow, ipcMain, session, desktopCapturer, Tray, Menu, nativeImage, shell, screen, systemPreferences, clipboard, nativeTheme, protocol, dialog, net } = deps.electron;
+  const { app, BrowserWindow, ipcMain, session, desktopCapturer, Tray, Menu, nativeImage, shell, screen, systemPreferences, clipboard, nativeTheme, protocol, dialog, net, powerSaveBlocker } = deps.electron;
 
   const SELFTEST = process.argv.includes('--selftest');
   const log = (...args: unknown[]) => console.log(...args);
@@ -156,7 +157,7 @@ export function start(deps: StartDeps): void {
   });
 
   // ── 회의록 ──────────────────────────────────────────────────────────────
-  const minutesRun = createMinutesRun({ minutes, isOnline: () => net.isOnline(), send, sendOverlay: windows.sendOverlay });
+  const minutesRun = createMinutesRun({ minutes, isOnline: () => net.isOnline(), send, sendOverlay: windows.sendOverlay, onActiveChange: () => keepAwake.update() });
   const { activeMinutes, waitingOnline, waitForOnline } = minutesRun;
   registerMeeting(ipcMain, {
     recordingsDir: folders.recordingsDir,
@@ -180,8 +181,11 @@ export function start(deps: StartDeps): void {
     duration: async (file) => (await importAudio.describe([file]))[0]?.durationSec ?? null,
     runMinutes: (dir, speakers) => minutesRun.runMinutes(dir, speakers),
     send,
+    onStatus: () => keepAwake.update(), // 가져오기를 시작하거나 마치면 상태가 바뀐다
     log,
   });
+  // ── 처리하는 동안 잠자기 막기 (src/app/keep-awake.mts, 결정 86): 폰 녹음을 가져오는 중이거나 회의록을 만드는 회의가 있을 때만 ──
+  const keepAwake = createKeepAwake({ blocker: powerSaveBlocker, working: () => inboxWatch.busy() || activeMinutes.size > 0, log });
   const watchers = registerWatchers(ipcMain, { recordingsDir: folders.recordingsDir, recordingDir: folders.recordingDir, send });
   registerReview(ipcMain, { recordingDir: folders.recordingDir, minutes, dictation, writePortableSettings: folders.writePortableSettings });
 
@@ -200,7 +204,7 @@ export function start(deps: StartDeps): void {
   });
 
   // ── 받아쓰기 설정·음성 인식 설치·다듬기 계정·앱 정보·떠 있는 막대의 버튼 ─────────
-  registerSettings(ipcMain, {
+  const settingsHandle = registerSettings(ipcMain, {
     dictation,
     minutes,
     setup,
@@ -265,6 +269,8 @@ export function start(deps: StartDeps): void {
     dialog,
     shell,
     status: inboxWatch.status,
+    drive: () => platform.cloudDrive.find(),
+    saveSettings: (patch) => settingsHandle.save(patch),
   });
 
   // ── 메뉴바 (창을 닫아도 앱은 여기서 계속 실행된다) ─────────────────────────

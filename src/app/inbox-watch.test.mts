@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { nameSpeakers } from '../core/index.mjs';
 import { tmpDir } from '../test/ipc.mjs';
+import { createKeepAwake } from './keep-awake.mjs';
 import { createInboxWatch, DONE_DIR, LEDGER_FILE, MINUTES_DIR, type InboxSettings, type InboxWatch, type InboxWatchContext, type Ledger } from './inbox-watch.mjs';
 
 let root: string;
@@ -394,5 +395,27 @@ describe('가져오는 사이 끄기', () => {
     await settle();
     expect(imports).toHaveLength(1);
     expect(w.status().state).toBe('off');
+  });
+});
+
+describe('상태 알림 뒤 onStatus — 가져오는 동안 잠자기 막기 (결정 86)', () => {
+  it('알릴 때마다 같은 상태로 부르고, 가져오기 알림 때는 busy, 마친 알림 때는 아님 → keep-awake가 한 번 들고 한 번 놓는다', async () => {
+    const seen: [string, boolean][] = [];
+    const calls: string[] = [];
+    const keep = createKeepAwake({ blocker: { start: () => (calls.push('start'), 1), stop: () => void calls.push('stop') }, working: () => w.busy() });
+    w.stop();
+    w = make({
+      onStatus: (st) => {
+        seen.push([st.state, w.busy()]);
+        keep.update();
+      },
+    });
+    put('2026-11-28 10-00-00.m4a');
+    await settle();
+    expect(imports).toHaveLength(1);
+    expect(seen.length).toBe(sent.filter(([c]) => c === 'inbox:statusChanged').length);
+    expect(seen.filter(([state]) => state === 'importing').every(([, busy]) => busy)).toBe(true);
+    expect(seen.at(-1)).toEqual(['watching', false]);
+    expect(calls).toEqual(['start', 'stop']);
   });
 });

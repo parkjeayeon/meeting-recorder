@@ -31,7 +31,12 @@ export interface SettingsContext {
   onSaved?: () => void; // 설정 화면이 저장한 뒤 (폰 녹음 지켜보기를 켜고 끄기, 결정 85)
 }
 
-export function registerSettings(ipc: Ipc, ctx: SettingsContext): void {
+export interface SettingsHandle {
+  // 본체가 화면 대신 저장할 때 (폰 녹음 받을 폴더 만들기, 결정 86): 화면 저장과 같은 길(설정 백업·막대 언어·onSaved) + 창에 dict:settingsChanged
+  save(patch: SettingsPatch): DictationSettings;
+}
+
+export function registerSettings(ipc: Ipc, ctx: SettingsContext): SettingsHandle {
   const { dictation, minutes, setup } = ctx;
 
   function saveDictSettings(patch: SettingsPatch): DictationSettings {
@@ -80,4 +85,13 @@ export function registerSettings(ipc: Ipc, ctx: SettingsContext): void {
       ctx.send('dict:settingsChanged', { ...settings, engine: dictation.engineStatus(), diarizeReady: minutes.diarizeAvailable() }); // 메인 창의 왼쪽 아래·설정도
     } else ctx.uiToggle(name as string | undefined);
   });
+
+  return {
+    save: (patch) => {
+      const settings = saveDictSettings(patch);
+      ctx.onSaved?.();
+      ctx.send('dict:settingsChanged', { ...settings, engine: dictation.engineStatus(), diarizeReady: minutes.diarizeAvailable() });
+      return settings;
+    },
+  };
 }

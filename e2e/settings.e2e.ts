@@ -52,10 +52,6 @@ test('설정 · 폰 녹음 받을 폴더와 스위치', async ({ page, called })
     await expect(settings.locator('#inboxCopyMinutes')).toBeDisabled();
     await expect(settings.getByRole('button', { name: '열기', exact: true })).toBeHidden();
   });
-  await test.step('Drive 내려받기 링크는 바깥 브라우저로', async () => {
-    await settings.getByRole('button', { name: '내려받기 페이지', exact: true }).click();
-    await expect.poll(() => called('openExternal')).toEqual([['https://www.google.com/drive/download/']]);
-  });
   await test.step('폴더를 고르면 저장되고 ~로 보이며 지켜보기만 풀림', async () => {
     await settings.getByRole('button', { name: '폴더 고르기…', exact: true }).click();
     await expect.poll(saves).toEqual([{ inboxDir: '/Users/me/Google Drive/폰 녹음' }]);
@@ -87,15 +83,90 @@ test('설정 · 폰 녹음 받을 폴더와 스위치', async ({ page, called })
   });
 });
 
+test('설정 · 폰 녹음 — Drive에 MeetingRecorder 폴더 만들기 (결정 86)', async ({ page, called }) => {
+  await page.getByRole('button', { name: /^설정/ }).first().click();
+  const settings = page.getByRole('dialog', { name: '설정', exact: true });
+  await settings.getByRole('button', { name: '폰 녹음', exact: true }).click();
+  const root = '/Users/me/Library/CloudStorage/GoogleDrive-me@example.com/내 드라이브';
+  await test.step('탭을 열면 Drive 상태를 읽는다: 계정 하나 → 연결됨, 계정 고르기 없음', async () => {
+    await expect.poll(async () => (await called('inboxDrive')).length).toBe(1);
+    await expect(settings.locator('#driveState')).toHaveText('연결됨');
+    await expect(settings.locator('#driveNote')).toHaveText('me@example.com');
+    await expect(settings.getByRole('button', { name: '내려받기 페이지', exact: true })).toBeHidden();
+    await expect(settings.locator('#driveAccount')).toBeHidden();
+    await expect(settings.locator('#folderState')).toBeHidden();
+  });
+  await test.step('한 번 누르면 본체가 만들고 저장 — 받을 폴더·지켜보기·상태 줄이 바로 바뀐다', async () => {
+    await settings.getByRole('button', { name: 'Drive에 MeetingRecorder 폴더 만들기', exact: true }).click();
+    await expect.poll(() => called('createDriveFolder')).toEqual([[root]]);
+    await expect(settings.locator('#folderState')).toHaveText('준비됨');
+    await expect(settings.locator('#folderNote')).toHaveText('MeetingRecorder 폴더로 받습니다. 아래에서 바꾸거나 해제할 수 있습니다.');
+    await expect(settings.getByRole('button', { name: 'Drive에 MeetingRecorder 폴더 만들기', exact: true })).toBeHidden();
+    await expect(settings.locator('#inboxDirPath')).toHaveText('~/Library/CloudStorage/GoogleDrive-me@example.com/내 드라이브/MeetingRecorder');
+    await expect(settings.locator('#inboxEnabled')).toBeChecked();
+    await expect(settings.locator('#inboxCopyMinutes')).toBeEnabled();
+    await expect(settings.locator('#inboxStatus')).toHaveText('지켜보는 중 · 마지막 확인 오후 3:12');
+    await expect(page.getByRole('status').filter({ hasText: 'Drive에 MeetingRecorder 폴더를 만들었습니다' })).toBeVisible();
+    expect(await called('dictSaveSettings')).toEqual([]); // 저장은 본체가
+  });
+  await test.step('선택 해제하면 만들기 버튼이 돌아온다', async () => {
+    await settings.getByRole('button', { name: '선택 해제', exact: true }).click();
+    await expect(settings.getByRole('button', { name: 'Drive에 MeetingRecorder 폴더 만들기', exact: true })).toBeEnabled();
+    await expect(settings.locator('#folderState')).toBeHidden();
+  });
+});
+
+test.describe(() => {
+  test.use({ stub: { STUB_DRIVE: 'two' } });
+  test('설정 · 폰 녹음 — 계정이 둘이면 고른 계정의 내 드라이브에', async ({ page, called }) => {
+    await page.getByRole('button', { name: /^설정/ }).first().click();
+    const settings = page.getByRole('dialog', { name: '설정', exact: true });
+    await settings.getByRole('button', { name: '폰 녹음', exact: true }).click();
+    await expect(settings.locator('#driveNote')).toHaveText('me@example.com, work@example.com');
+    const account = settings.getByRole('combobox', { name: '폴더를 만들 Google 계정' });
+    await expect(account.locator('option')).toHaveText(['me@example.com', 'work@example.com']);
+    await account.selectOption({ label: 'work@example.com' });
+    await settings.getByRole('button', { name: 'Drive에 MeetingRecorder 폴더 만들기', exact: true }).click();
+    await expect.poll(() => called('createDriveFolder')).toEqual([['/Users/me/Library/CloudStorage/GoogleDrive-work@example.com/내 드라이브']]);
+    await expect(settings.locator('#folderState')).toHaveText('준비됨');
+  });
+});
+
+for (const [kind, pill, note] of [
+  ['none', '설치 안 됨', '설치하고 로그인하면 여기에 연결됩니다.'],
+  ['installed', '로그인 필요', 'Google Drive 앱에서 로그인하면 여기에 연결됩니다.'],
+] as const) {
+  test.describe(() => {
+    test.use({ stub: { STUB_DRIVE: kind } });
+    test(`설정 · 폰 녹음 — Drive ${pill}이면 만들 수 없고, 창이 다시 앞으로 오면 다시 읽는다`, async ({ page, called }) => {
+      await page.getByRole('button', { name: /^설정/ }).first().click();
+      const settings = page.getByRole('dialog', { name: '설정', exact: true });
+      await settings.getByRole('button', { name: '폰 녹음', exact: true }).click();
+      await expect(settings.locator('#driveState')).toHaveText(pill);
+      await expect(settings.locator('#driveNote')).toHaveText(note);
+      await expect(settings.getByRole('button', { name: 'Drive에 MeetingRecorder 폴더 만들기', exact: true })).toBeDisabled();
+      if (kind === 'none') {
+        await settings.getByRole('button', { name: '내려받기 페이지', exact: true }).click();
+        await expect.poll(() => called('openExternal')).toEqual([['https://www.google.com/drive/download/']]);
+      } else await expect(settings.getByRole('button', { name: '내려받기 페이지', exact: true })).toBeHidden();
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect.poll(async () => (await called('inboxDrive')).length).toBe(2);
+    });
+  });
+}
+
 test.describe(() => {
   test.use({ stub: { STUB_INBOX: 'overlap' } });
-  test('설정 · 폰 녹음 — 녹음 폴더와 겹치는 폴더는 저장하지 않음', async ({ page, called }) => {
+  test('설정 · 폰 녹음 — 녹음 폴더와 겹치는 폴더는 저장하지 않음 (고르기·만들기)', async ({ page, called }) => {
     await page.getByRole('button', { name: /^설정/ }).first().click();
     const settings = page.getByRole('dialog', { name: '설정', exact: true });
     await settings.getByRole('button', { name: '폰 녹음', exact: true }).click();
     await settings.getByRole('button', { name: '폴더 고르기…', exact: true }).click();
     await expect(settings.locator('#inboxDirError')).toHaveText('녹음 폴더와 겹치는 폴더는 고를 수 없습니다.');
     await expect(settings.locator('#inboxDirPath')).toHaveText('아직 고르지 않았습니다');
+    await settings.getByRole('button', { name: 'Drive에 MeetingRecorder 폴더 만들기', exact: true }).click();
+    await expect(settings.locator('#folderError')).toHaveText('녹음 폴더와 겹치는 폴더는 고를 수 없습니다.');
+    await expect(settings.locator('#folderState')).toBeHidden();
     expect(await called('dictSaveSettings')).toEqual([]);
   });
 });

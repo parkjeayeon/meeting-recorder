@@ -99,11 +99,25 @@
 
         <div class="group">
           <div class="group-head"><b>처음 한 번 준비</b></div>
-          <ol class="steps">
-            <li>Mac에 Google Drive 데스크톱 앱 설치 <button class="link" data-link="https://www.google.com/drive/download/">내려받기 페이지</button></li>
-            <li>Drive에 녹음을 받을 폴더 만들기<span class="step-note">Drive 데스크톱 앱에서 이 폴더를 오프라인으로 사용하게 두면 파일이 Mac에 바로 내려옵니다.</span></li>
-            <li>폰 녹음을 그 폴더로 올리기<span class="step-note">아이폰은 음성 메모 › 공유 › Drive, 안드로이드는 녹음 앱 › 공유 › Drive.</span></li>
-            <li>아래에서 그 폴더를 고르고 켜기</li>
+          <ol class="steps prep">
+            <li>
+              <div class="step-head"><span>Mac에 Google Drive 데스크톱 앱 <button class="link" id="driveDownload" data-link="https://www.google.com/drive/download/" hidden>내려받기 페이지</button></span><span class="pill" id="driveState" hidden></span></div>
+              <span class="step-note" id="driveNote" hidden></span>
+            </li>
+            <li>
+              <div class="step-head"><span>받을 폴더</span><span class="pill ok" id="folderState" hidden>준비됨</span></div>
+              <span class="step-note" id="folderNote">내 드라이브에 MeetingRecorder 폴더를 만들고 지켜보기를 켭니다. 이미 있으면 그 폴더를 씁니다.</span>
+              <div class="step-acts" id="folderActs">
+                <select id="driveAccount" aria-label="폴더를 만들 Google 계정" hidden></select>
+                <button class="btn small primary" id="driveCreate" disabled>Drive에 MeetingRecorder 폴더 만들기</button>
+                <button class="link" id="inboxPick">다른 폴더 직접 고르기…</button>
+              </div>
+              <span class="step-note bad" id="folderError" role="status" hidden></span>
+            </li>
+            <li>
+              <div class="step-head"><span>폰에서 그 폴더로 올리기</span></div>
+              <span class="step-note">아이폰은 음성 메모 › 공유 › Drive, 안드로이드는 녹음 앱 › 공유 › Drive. 폰에도 Google Drive 앱을 깔고 같은 계정으로 로그인하세요.</span>
+            </li>
           </ol>
         </div>
 
@@ -127,7 +141,8 @@
         <div class="group">
           <div class="group-head"><b>알아 둘 것</b></div>
           <ul class="notes">
-            <li>Mac이 켜져 있어야 처리합니다. 잠자는 동안 들어온 녹음은 깨어난 뒤 처리합니다.</li>
+            <li>Finder에서 받을 폴더를 '오프라인으로 사용 가능'으로 두면 더 빨리 가져옵니다(안 해도 됩니다).</li>
+            <li>Mac이 켜져 있어야 처리합니다. 처리하는 동안은 잠들지 않게 하지만, 뚜껑을 닫으면 멈췄다가 깨어난 뒤 이어서 처리합니다.</li>
             <li>파일 이름의 시각이 가까운 녹음 여러 개는 한 회의로 이어 붙입니다.</li>
             <li>처리한 원본은 지우지 않고 받을 폴더 안 '처리됨' 폴더로 옮깁니다.</li>
           </ul>

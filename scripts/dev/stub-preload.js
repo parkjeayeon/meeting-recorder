@@ -38,6 +38,7 @@ const stubSpeech = () => {
 };
 const noop = () => {};
 let meetingChangedCb = noop;
+let dictSettingsCb = noop;
 const impl = {
   info: async () => ({ recordingsDir: '/Users/me/Documents/MeetingRecorder', defaultRecordingsDir: '/Users/me/Documents/MeetingRecorder' }),
   history: async () => {
@@ -76,6 +77,18 @@ const impl = {
   chooseInbox: async () => (process.env.STUB_INBOX === 'overlap' ? { ok: false, reason: 'overlap' } : { ok: true, dir: '/Users/me/Google Drive/폰 녹음' }),
   // 지켜보기 상태 · STUB_INBOX_STATUS=failed: 기다리는 파일 2개·가져오지 못한 파일 1개, =error: 폴더를 못 읽음 (기본은 막 켠 지켜보기)
   inboxStatus: async () => inboxStatus(),
+  // Google Drive 데스크톱 앱 · STUB_DRIVE=none: 설치 안 됨, =installed: 로그인 필요, =two: 계정 둘 (기본 one: 계정 하나)
+  inboxDrive: async () => stubDrive(),
+  // 내 드라이브/MeetingRecorder 만들기: 본체처럼 저장하고 dict:settingsChanged를 보낸다 · STUB_INBOX=overlap이면 겹침
+  createDriveFolder: async (root) => {
+    if (!stubDrive().drives.some((d) => d.root === root)) throw new Error('Google Drive 폴더를 찾지 못했습니다. Google Drive 앱이 켜져 있는지 확인하세요.');
+    if (process.env.STUB_INBOX === 'overlap') return { ok: false, reason: 'overlap' };
+    const out = `${root}/MeetingRecorder`;
+    Object.assign(dictStore, { inboxDir: out, inboxEnabled: true });
+    setTimeout(() => dictSettingsCb({ ...dictStore }), 0);
+    return { ok: true, dir: out, created: true };
+  },
+  onDictSettings: (cb) => { dictSettingsCb = cb; },
   recordingsAccess: async () => (denied ? { ok: false, dir: '/Users/me/Documents/MeetingRecorder', code: 'EPERM' } : { ok: true }),
   dictSettings: async () => ({ ...dictStore }),
   dictSaveSettings: async (patch) => {
@@ -290,6 +303,13 @@ const dicts = Array.from({ length: Number(process.env.STUB_DICTS) || 0 }, (_, i)
   if (edit) Object.assign(r.transcript, edit);
   return r;
 });
+const stubDrive = () => {
+  const drive = (account) => ({ account, root: `/Users/me/Library/CloudStorage/GoogleDrive-${account}/내 드라이브` });
+  const kind = process.env.STUB_DRIVE || 'one';
+  if (kind === 'none') return { installed: false, drives: [] };
+  if (kind === 'installed') return { installed: true, drives: [] };
+  return { installed: true, drives: kind === 'two' ? [drive('me@example.com'), drive('work@example.com')] : [drive('me@example.com')] };
+};
 const inboxStatus = () => {
   const lastScanAt = new Date(2026, 10, 28, 15, 12).toISOString();
   if (process.env.STUB_INBOX_STATUS === 'failed') return { state: 'watching', lastScanAt, waiting: 2, processed: 3, failed: [{ name: '새 녹음 4.m4a', error: '변환하지 못했습니다' }] };
