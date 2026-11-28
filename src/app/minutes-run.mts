@@ -5,6 +5,7 @@
 // 회의가 녹취(transcribe — 받아쓰기·화자 구분) 단계에 있는 동안은 받아쓰기 서버를 내려 메모리를 회의용 서버에 준다 (결정 87).
 // 녹취 중인 회의가 하나도 없게 되면(다음 단계 write는 LLM이라 Whisper가 필요 없다) 받아쓰기가 켜져 있을 때 다시 띄운다.
 // 그사이 fn 받아쓰기를 하면 받아쓰기가 필요할 때 서버를 띄운다(첫 문장만 늦다) — 다시 내리지는 않는다.
+// 내린 동안 엔진 상태는 '준비됨'(parkServer), 녹취가 시작될 때 받아쓰는 중이었으면 그 회의 동안은 내리지 않는다.
 import path from 'node:path';
 import * as core from '../core/index.mjs';
 import { readJson } from './folders.mjs';
@@ -21,7 +22,7 @@ export interface MinutesRunContext {
   sendOverlay: (channel: string, payload?: unknown) => void; // 플로팅 독으로
   onActiveChange?: () => void; // 만드는 회의(activeMinutes)가 늘거나 줄었을 때 (처리하는 동안 잠자기 막기, 결정 86)
   // 받아쓰기 서버 (src/dictation). 안 주면 건드리지 않는다
-  dictation?: { stopServer(): void; startServer(): unknown; enabled(): boolean };
+  dictation?: { parkServer(): unknown; startServer(): unknown; enabled(): boolean };
 }
 
 export interface MinutesRun {
@@ -42,7 +43,7 @@ export function createMinutesRun(ctx: MinutesRunContext): MinutesRun {
   function enterTranscribe(dir: string): void {
     if (transcribing.has(dir)) return; // 진행률 알림마다 오므로 처음 한 번만
     transcribing.add(dir);
-    if (transcribing.size === 1) ctx.dictation?.stopServer();
+    if (transcribing.size === 1) ctx.dictation?.parkServer(); // 받아쓰는 중이면 내리지 않는다 — 이번에는 떠 있는 채로 (server.mts)
   }
   function leaveTranscribe(dir: string): void {
     if (!transcribing.delete(dir) || transcribing.size) return;

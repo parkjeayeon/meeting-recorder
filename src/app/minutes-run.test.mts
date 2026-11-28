@@ -201,7 +201,7 @@ describe('녹취하는 동안 받아쓰기 서버 내리기 (결정 87)', () => 
       isOnline: () => true,
       send: () => {},
       sendOverlay: () => {},
-      dictation: { stopServer: () => void calls.push('stop'), startServer: () => void calls.push('start'), enabled: () => enabled },
+      dictation: { parkServer: () => void calls.push('stop'), startServer: () => void calls.push('start'), enabled: () => enabled },
     });
   });
 
@@ -264,7 +264,7 @@ describe('녹취하는 동안 받아쓰기 서버 내리기 (결정 87)', () => 
       isOnline: () => true,
       send: () => {},
       sendOverlay: () => {},
-      dictation: { stopServer: () => void calls.push('stop'), startServer: () => void calls.push('start'), enabled: () => true },
+      dictation: { parkServer: () => void calls.push('stop'), startServer: () => void calls.push('start'), enabled: () => true },
     });
     const a = meeting('2026-01-01_09-00-00_meeting', { mic: { durationSec: 60 } });
     const p = hanging.runMinutes(a);

@@ -44,6 +44,8 @@ export interface WhisperServer {
   killOrphanServers(): void;
   startServer(): Promise<number> | null;
   stopServer(): void;
+  parkServer(): boolean; // 일부러 잠시 내리기 (결정 87). 받아쓰는 중이면 내리지 않고 false
+  holdServer(): () => void; // 받아쓰기 요청 하나가 서버를 쓰는 동안 잡아 둔다 — 돌려받은 함수로 놓는다
   startDedicatedServer(modelFile: string, opts?: { vad?: MeetingVad | null }): Promise<DedicatedServer | null>;
 }
 
@@ -64,6 +66,10 @@ export function createServer(deps: ServerDeps): WhisperServer {
   let serverReady: Promise<number> | null = null;
   let download: { received: number; total: number } | null = null; // 내려받는 동안
   let onStatus: (s: EngineStatus) => void = () => {};
+  // 일부러 내렸다(회의 녹취 동안, 결정 87): 받아쓰기는 필요할 때 다시 띄우므로 엔진 상태는 '준비됨' 그대로 보인다.
+  // 다시 띄우거나(startServer가 서버를 띄운 순간) 정말 끄면(stopServer) 풀린다
+  let parked = false;
+  let holds = 0; // 지금 받아쓰기 서버를 쓰는 받아쓰기 요청 수
 
   function modelPath(): string {
     return path.join(deps.userData(), 'models', MODEL_FILE);
@@ -78,6 +84,7 @@ export function createServer(deps: ServerDeps): WhisperServer {
     if (!whisperServerBin()) return { state: 'no-engine' };
     if (!fs.existsSync(modelPath())) return { state: 'no-model' };
     if (serverPort) return { state: 'ready' };
+    if (parked && !serverProc) return { state: 'ready' };
     return { state: serverProc ? 'loading' : 'stopped' };
   }
 
@@ -199,6 +206,7 @@ export function createServer(deps: ServerDeps): WhisperServer {
         stdio: ['ignore', 'ignore', 'pipe'],
       });
       serverProc = proc;
+      parked = false; // 띄우는 순간 푼다 (포트를 고르는 사이 '꺼짐'이 잠깐 보이지 않게)
       if (typeof proc.pid === 'number') writePidFile(proc.pid); // 띄우지 못했으면 pid가 없다 (pid 파일에 undefined를 쓰지 않는다)
       proc.stderr.on('data', () => {}); // 로그는 버린다 (버퍼가 차서 멈추지 않게)
       const gone = () => {
@@ -233,6 +241,7 @@ export function createServer(deps: ServerDeps): WhisperServer {
     })();
     serverReady = ready;
     ready.catch(() => {
+      parked = false; // 다시 띄우다 실패했으면 그 실패를 그대로 보인다
       serverProc?.kill();
       serverReady = null;
       emit();
@@ -242,9 +251,32 @@ export function createServer(deps: ServerDeps): WhisperServer {
 
   // pid 파일은 내 서버가 적혀 있을 때만 지운다 (다른 앱이 적어 둔 것은 그 앱의 정리용)
   function stopServer(): void {
+    parked = false;
+    killServer();
+  }
+  function killServer(): void {
     serverProc?.kill();
     const current = readPidFile();
     if (current === null || ownPids.has(current)) fs.rmSync(pidFile(), { force: true });
+  }
+
+  // 받아쓰는 중이면 그 요청이 실패하지 않게 내리지 않는다 — 이번 회의 녹취 동안은 떠 있는 채로 둔다 (결정 87)
+  function parkServer(): boolean {
+    if (holds > 0) return false;
+    parked = true;
+    killServer();
+    emit();
+    return true;
+  }
+
+  function holdServer(): () => void {
+    holds++;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      holds--;
+    };
   }
 
   // 회의용 고성능 서버: 지정한 모델로 따로 띄우고, 다 쓰면 stop()으로 내린다 (받아쓰기 서버는 그대로 둔다)
@@ -303,6 +335,8 @@ export function createServer(deps: ServerDeps): WhisperServer {
     killOrphanServers,
     startServer,
     stopServer,
+    parkServer,
+    holdServer,
     startDedicatedServer,
   };
 }

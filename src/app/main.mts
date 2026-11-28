@@ -164,7 +164,7 @@ export function start(deps: StartDeps): void {
     send,
     sendOverlay: windows.sendOverlay,
     onActiveChange: () => keepAwake.update(),
-    dictation: { stopServer: () => dictation.stopServer(), startServer: () => dictation.startServer(), enabled: () => dictation.getSettings().enabled },
+    dictation: { parkServer: () => dictation.parkServer(), startServer: () => dictation.startServer(), enabled: () => dictation.getSettings().enabled },
   });
   const { activeMinutes, waitingOnline, waitForOnline } = minutesRun;
   registerMeeting(ipcMain, {
