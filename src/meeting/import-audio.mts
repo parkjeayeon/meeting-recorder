@@ -116,12 +116,17 @@ function folderName(d: Date): string {
 
 // files: 가져올 녹음 파일 (이름 순서대로 이어 붙인다), recordingsDir: 녹음 폴더 → 만든 회의 폴더.
 // notes: 녹음에 담기지 않은 내용(회의록에 '녹음 외 메모'로), speakers: 참석 인원,
-// startedAt: 확인 창에서 사용자가 정한 회의 시각 (없거나 있을 수 없는 값이면 짐작)
-export async function importAudio(files: string[], recordingsDir: string, { notes = '', speakers = null, startedAt: chosen = null }: { notes?: string; speakers?: number | null; startedAt?: string | null } = {}): Promise<string> {
+// startedAt: 확인 창에서 사용자가 정한 회의 시각 (없거나 있을 수 없는 값이면 짐작),
+// keepOrder: 이름 순으로 다시 놓지 않고 받은 순서대로 이어 붙인다 (폰 녹음 받을 폴더가 녹음 시각 순으로 넘긴다, 결정 85)
+export async function importAudio(
+  files: string[],
+  recordingsDir: string,
+  { notes = '', speakers = null, startedAt: chosen = null, keepOrder = false }: { notes?: string; speakers?: number | null; startedAt?: string | null; keepOrder?: boolean } = {},
+): Promise<string> {
   if (!files.length) throw new Error('가져올 파일이 없습니다');
   const bad = files.find((f) => !EXTS.includes(path.extname(f).toLowerCase()));
   if (bad) throw new Error(`가져올 수 없는 형식입니다: ${path.basename(bad)}`);
-  const sorted = sortFiles(files);
+  const sorted = keepOrder ? [...files] : sortFiles(files);
   const rates = await Promise.all(sorted.map(sampleRate));
   const rate = rates.every((r) => r && r <= 16000) ? 16000 : 48000;
 

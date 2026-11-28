@@ -34,6 +34,7 @@ beforeEach(() => {
       },
     },
     shell: { openPath: (p) => calls.push(['openPath', p]) },
+    status: () => ({ state: 'watching', lastScanAt: null, waiting: 2, processed: 0, failed: [] }),
   };
   registerInbox(ipc, ctx);
 });
@@ -61,8 +62,9 @@ describe('overlaps', () => {
 });
 
 describe('inbox:chooseDir', () => {
-  it('받는 채널은 고르기·열기 둘', () => {
-    expect(ipc.channels()).toEqual(['handle inbox:chooseDir', 'on inbox:open']);
+  it('받는 채널은 고르기·열기·지켜보기 상태 셋', async () => {
+    expect(ipc.channels()).toEqual(['handle inbox:chooseDir', 'handle inbox:status', 'on inbox:open']);
+    expect(await ipc.invoke('inbox:status')).toMatchObject({ state: 'watching', waiting: 2 });
   });
 
   it('폴더만 고르고 새 폴더를 만들 수 있게 연다 — 처음은 홈, 고른 적이 있으면 그 폴더에서', async () => {

@@ -1,9 +1,10 @@
-// ── 설정 › 폰 녹음: 받을 폴더 고르기·열기 (결정 84) ─────────────────────────────
+// ── 설정 › 폰 녹음: 받을 폴더 고르기·열기·지켜보기 상태 (결정 84·85) ─────────────────────────────
 // 폰으로 녹음한 파일을 Google Drive에 올리면 Drive 데스크톱 앱이 Mac에 내려 두는 폴더를 고른다. 값은 화면이 기존 설정 저장(dict:saveSettings)으로
-// inboxDir에 저장한다 — 여기서는 고르기 창을 띄우고, 녹음 폴더와 겹치는지만 본다. 폴더를 지켜보는 일(새 녹음 → 회의)은 아직 없다.
+// inboxDir에 저장한다 — 여기서는 고르기 창을 띄우고, 녹음 폴더와 겹치는지만 본다. 폴더를 지켜보는 일은 inbox-watch.mts, 그 상태를 inbox:status로.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { FolderDialog } from './recordings.mjs';
+import type { InboxStatus } from './inbox-watch.mjs';
 import type { Ipc } from './ipc.mjs';
 
 export type InboxChoice = { ok: true; dir: string } | { ok: false; reason: 'overlap' } | null;
@@ -15,6 +16,7 @@ export interface InboxContext {
   win: () => unknown;
   dialog: Pick<FolderDialog, 'showOpenDialog'>;
   shell: { openPath(p: string): unknown };
+  status: () => InboxStatus; // 지켜보기 상태 (바뀌면 inbox-watch가 inbox:statusChanged로 보낸다)
 }
 
 // 이어진 링크(/tmp → /private/tmp 같은)까지 풀어 본다. 아직 없는 폴더면 있는 데까지 풀고 나머지를 붙인다
@@ -51,6 +53,8 @@ export function registerInbox(ipc: Ipc, ctx: InboxContext): void {
     if (overlaps(dir, ctx.recordingsDir())) return { ok: false, reason: 'overlap' };
     return { ok: true, dir };
   });
+
+  ipc.handle('inbox:status', () => ctx.status());
 
   // 열기는 녹음 폴더 열기(app:openRecordings)와 같게 — 경로는 화면에서 받지 않고 저장된 값을 연다
   ipc.on('inbox:open', () => {

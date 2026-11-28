@@ -36,6 +36,7 @@ handle glossary:update
 handle history:list
 handle inbox:chooseDir
 on inbox:open
+handle inbox:status
 handle meeting:compress
 handle meeting:compressDecline
 handle meeting:import

@@ -4,6 +4,9 @@
 // 가짜 API(scripts/dev/stub-preload.js)·점검(verify/doctor.js)이 이 파일의 두 칸 들여쓴 `이름:` 줄을 읽어 함수 목록을 만든다 — 모양을 지킨다.
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
+/** 폰 녹음 받을 폴더 지켜보기 상태 (src/app/inbox-watch.mts의 InboxStatus와 같은 모양)
+ * @typedef {{ state: 'off' | 'watching' | 'importing' | 'error', lastScanAt: string | null, waiting: number, processed: number, lastMeetingId?: string, error?: string, failed: { name: string, error: string }[] }} InboxStatus */
+
 const recorderApi = {
   info: () => ipcRenderer.invoke('app:info'),
   start: (opts) => ipcRenderer.invoke('rec:start', opts),
@@ -24,6 +27,10 @@ const recorderApi = {
    * @returns {Promise<{ ok: true, dir: string } | { ok: false, reason: 'overlap' } | null>} */
   chooseInbox: () => ipcRenderer.invoke('inbox:chooseDir'),
   openInbox: () => ipcRenderer.send('inbox:open'),
+  /** 폰 녹음 받을 폴더 지켜보기 상태 (결정 85) @returns {Promise<InboxStatus>} */
+  inboxStatus: () => ipcRenderer.invoke('inbox:status'),
+  /** @param {(s: InboxStatus) => void} cb */
+  onInboxStatus: (cb) => ipcRenderer.on('inbox:statusChanged', (_e, s) => cb(s)),
   permStatus: () => ipcRenderer.invoke('perm:status'),
   permRequest: (kind) => ipcRenderer.invoke('perm:request', kind),
   permOpenSettings: (kind) => ipcRenderer.send('perm:openSettings', kind),

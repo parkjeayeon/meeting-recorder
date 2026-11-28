@@ -74,6 +74,8 @@ const impl = {
   },
   // 설정 › 폰 녹음 받을 폴더 고르기 · STUB_INBOX=overlap: 녹음 폴더와 겹치는 폴더를 고른 것처럼
   chooseInbox: async () => (process.env.STUB_INBOX === 'overlap' ? { ok: false, reason: 'overlap' } : { ok: true, dir: '/Users/me/Google Drive/폰 녹음' }),
+  // 지켜보기 상태 · STUB_INBOX_STATUS=failed: 기다리는 파일 2개·가져오지 못한 파일 1개, =error: 폴더를 못 읽음 (기본은 막 켠 지켜보기)
+  inboxStatus: async () => inboxStatus(),
   recordingsAccess: async () => (denied ? { ok: false, dir: '/Users/me/Documents/MeetingRecorder', code: 'EPERM' } : { ok: true }),
   dictSettings: async () => ({ ...dictStore }),
   dictSaveSettings: async (patch) => {
@@ -288,6 +290,12 @@ const dicts = Array.from({ length: Number(process.env.STUB_DICTS) || 0 }, (_, i)
   if (edit) Object.assign(r.transcript, edit);
   return r;
 });
+const inboxStatus = () => {
+  const lastScanAt = new Date(2026, 10, 28, 15, 12).toISOString();
+  if (process.env.STUB_INBOX_STATUS === 'failed') return { state: 'watching', lastScanAt, waiting: 2, processed: 3, failed: [{ name: '새 녹음 4.m4a', error: '변환하지 못했습니다' }] };
+  if (process.env.STUB_INBOX_STATUS === 'error') return { state: 'error', lastScanAt, waiting: 0, processed: 0, error: '받을 폴더가 없습니다. 폴더가 옮겨졌거나 Google Drive가 꺼져 있는지 확인하세요.', failed: [] };
+  return dictStore.inboxEnabled && dictStore.inboxDir ? { state: 'watching', lastScanAt, waiting: 0, processed: 0, failed: [] } : { state: 'off', lastScanAt: null, waiting: 0, processed: 0, failed: [] };
+};
 const dictStore = { enabled: true, language: 'ko', meetingLanguage: 'ko', cleanup: true, provider: 'auto', vocabulary: 'PJY, Whisper', minutes: true, diarize: true, diarizeReady: true, hasHfToken: true, meetingSystemAudio: false, inboxDir: null, inboxEnabled: false, inboxCopyMinutes: false, engine: { state: 'ready' } };
 // 질문으로 찾기 흉내 (LLM 없이): 단계를 짧게 지나 끝난다. "작년"이 든 질문에 올해 기간 칩을 주면 기간이 겹치지 않아 멈춘다.
 // "실패"가 든 질문은 오류로 끝난다. 결과는 예시 회의에서 고른다 (첫 회의는 주로 다룸, 둘째는 잠깐 언급)

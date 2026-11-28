@@ -133,3 +133,15 @@ describe.runIf(process.platform === 'darwin' && fs.existsSync('/usr/bin/afconver
     expect(path.basename(again)).toBe('2026-01-05_09-00-00_meeting-2');
   }, 30000);
 });
+
+describe.runIf(process.platform === 'darwin' && fs.existsSync('/usr/bin/afconvert'))('받은 순서대로 이어 붙이기 (keepOrder, 결정 85)', () => {
+  it('이름 순서가 아니라 넘긴 순서로 잇고 meta.imported도 그 순서', async () => {
+    const files = [tone('나중 이름.wav', 1, 3000), tone('가 먼저.wav', 1, -2000)];
+    const root = fs.mkdtempSync(path.join(tmp, 'keep-'));
+    const dir = await mod.importAudio(files, root, { startedAt: new Date(2026, 0, 6, 9, 0).toISOString(), keepOrder: true });
+    const b = fs.readFileSync(path.join(dir, 'mic.wav'));
+    expect([b.readInt16LE(44 + 1000 * 2), b.readInt16LE(44 + (16000 + 1000) * 2)]).toEqual([3000, -2000]);
+    const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
+    expect(meta.imported.map((x: { name: string }) => x.name)).toEqual(['나중 이름.wav', '가 먼저.wav']);
+  }, 30000);
+});

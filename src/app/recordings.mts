@@ -3,6 +3,7 @@
 // 폴더를 바꾸는 일(setRecordingsDir: 받아쓰기 기록 경로와 폴더 지켜보기도 바꾼다)과 설정 백업은 본체 함수를 부른다.
 import fs from 'node:fs';
 import path from 'node:path';
+import { overlaps } from './inbox.mjs';
 import type { Ipc } from './ipc.mjs';
 
 const RECORDING_ENTRY = /^\d{4}-\d{2}-\d{2}_/;
@@ -43,7 +44,11 @@ export interface RecordingsFolderContext {
   dialog: FolderDialog;
   shell: { openPath(p: string): unknown };
   dictation: { saveSettings(patch: { recordingsDir: string | null }): unknown };
+  // 폰 녹음 받을 폴더 (결정 85): 겹치는 녹음 폴더는 고를 수 없고, 가져오는 중에는 바꾸지 않고, 옮기는 동안은 새로 가져오지 않게 붙잡는다
+  inbox?: { dir(): string | null; busy(): boolean; hold(): () => void };
 }
+
+export const INBOX_OVERLAP = '폰 녹음을 받는 폴더와 겹치는 폴더는 고를 수 없습니다';
 
 export interface ChooseResult {
   dir: string;
@@ -54,8 +59,19 @@ export interface ChooseResult {
 }
 
 export function registerRecordingsFolder(ipc: Ipc, ctx: RecordingsFolderContext): void {
+  const BUSY = '녹음 중이거나 회의록을 만드는 중에는 바꿀 수 없습니다';
+  const INBOX_BUSY = '폰 녹음을 가져오는 중에는 바꿀 수 없습니다. 잠시 뒤 다시 해 주세요';
+  const checkBusy = () => {
+    if (ctx.recording() || ctx.activeMinutes.size) throw new Error(BUSY);
+    if (ctx.inbox?.busy()) throw new Error(INBOX_BUSY);
+  };
+  const clashesInbox = (dir: string) => {
+    const inbox = ctx.inbox?.dir();
+    return Boolean(inbox && overlaps(dir, inbox));
+  };
+
   ipc.handle('recordings:choose', async (): Promise<ChooseResult | null> => {
-    if (ctx.recording() || ctx.activeMinutes.size) throw new Error('녹음 중이거나 회의록을 만드는 중에는 바꿀 수 없습니다');
+    checkBusy();
     const picked = await ctx.dialog.showOpenDialog(ctx.win(), {
       title: '녹음 폴더 고르기',
       defaultPath: ctx.recordingsDir(),
@@ -66,6 +82,17 @@ export function registerRecordingsFolder(ipc: Ipc, ctx: RecordingsFolderContext)
     const next = path.resolve(picked.filePaths[0]);
     const prev = ctx.recordingsDir();
     if (next === prev) return { dir: prev, moved: 0, skipped: 0 };
+    if (clashesInbox(next)) throw new Error(INBOX_OVERLAP);
+    if (ctx.inbox?.busy()) throw new Error(INBOX_BUSY); // 고르는 동안 가져오기가 시작됐으면
+    const release = ctx.inbox?.hold() ?? (() => {});
+    try {
+      return await change(next, prev);
+    } finally {
+      release();
+    }
+  });
+
+  async function change(next: string, prev: string): Promise<ChooseResult | null> {
     try {
       fs.accessSync(next, fs.constants.W_OK);
     } catch {
@@ -112,10 +139,11 @@ export function registerRecordingsFolder(ipc: Ipc, ctx: RecordingsFolderContext)
     ctx.dictation.saveSettings({ recordingsDir: next === ctx.defaultRecordingsDir ? null : next });
     ctx.updateTray();
     return { dir: next, moved, skipped, total: entries.length, isDefault: next === ctx.defaultRecordingsDir };
-  });
+  }
 
   ipc.handle('recordings:reset', async () => {
-    if (ctx.recording() || ctx.activeMinutes.size) throw new Error('녹음 중이거나 회의록을 만드는 중에는 바꿀 수 없습니다');
+    checkBusy();
+    if (clashesInbox(ctx.defaultRecordingsDir)) throw new Error(INBOX_OVERLAP);
     fs.mkdirSync(ctx.defaultRecordingsDir, { recursive: true });
     ctx.setRecordingsDir(ctx.defaultRecordingsDir);
     ctx.dictation.saveSettings({ recordingsDir: null });
