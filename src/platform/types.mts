@@ -92,6 +92,20 @@ export interface Shell {
   readonly micAccessFromSystem: boolean; // app:info의 micAccess를 systemPreferences에서 읽는다 (아니면 'granted')
 }
 
+// ── 10. 클라우드 드라이브: 폰 녹음 받을 폴더를 앱 안에서 만들기 (결정 86) ─────
+// Google Drive 데스크톱 앱이 이 컴퓨터에 내려 둔 '내 드라이브' 폴더를 찾는다. Google API는 쓰지 않는다 — 폴더만 본다.
+export interface DriveAccount {
+  account: string; // 로그인한 Google 계정 (폴더 이름에서 읽은 것, 보통 메일 주소)
+  root: string; // 그 계정의 '내 드라이브' 폴더
+}
+export interface DriveInfo {
+  installed: boolean; // 데스크톱 앱이 깔려 있거나 로그인된 계정이 하나라도 있으면
+  drives: DriveAccount[]; // 로그인된 계정마다 하나 (계정 이름 순)
+}
+export interface CloudDrive {
+  find(): DriveInfo; // 부를 때마다 새로 본다 (폴더 몇 개만 읽어 가볍다)
+}
+
 export interface Platform {
   readonly os: NodeJS.Platform;
   readonly processes: Processes;
@@ -103,4 +117,5 @@ export interface Platform {
   systemAudio(): SystemAudioCapability;
   readonly sandbox: Sandbox;
   readonly shell: Shell;
+  readonly cloudDrive: CloudDrive;
 }

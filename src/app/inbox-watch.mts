@@ -50,6 +50,7 @@ export interface InboxWatchContext {
   duration: (file: string) => Promise<number | null>; // 녹음 길이 (초)
   runMinutes: (dir: string, speakers: number | null) => Promise<void>;
   send: (channel: string, payload?: unknown) => void; // 메인 창으로
+  onStatus?: (s: InboxStatus) => void; // 상태가 바뀐 뒤 (처리하는 동안 잠자기 막기, 결정 86)
   log?: (...args: unknown[]) => void;
   now?: () => number;
   timers?: { setInterval: (fn: () => void, ms: number) => unknown; clearInterval: (t: unknown) => void };
@@ -95,6 +96,7 @@ export function createInboxWatch(ctx: InboxWatchContext): InboxWatch {
     if (JSON.stringify(next) === JSON.stringify(status)) return;
     status = next;
     ctx.send('inbox:statusChanged', status);
+    ctx.onStatus?.(status);
   }
 
   const activeDir = (): string | null => {

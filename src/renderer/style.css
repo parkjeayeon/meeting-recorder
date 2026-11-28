@@ -970,8 +970,15 @@ button.who:hover { color: var(--ink); text-decoration: underline; text-underline
   .result { font-size: 12.5px; }
   .result.ok { color: var(--ok); }
   .result.bad { color: var(--accent); }
-  /* 설정 › 폰 녹음: 준비 단계의 보조 글, '알아 둘 것' 목록 */
+  /* 설정 › 폰 녹음: 준비 단계(제목 줄 오른쪽에 상태 알약, 그 아래 보조 글·버튼), '알아 둘 것' 목록 */
+  .prep li + li { margin-top: 12px; }
+  .step-head { display: flex; align-items: baseline; gap: 10px; }
+  .step-head > span:first-child { flex: 1; min-width: 0; }
+  .step-head .pill { flex: none; }
   .step-note { display: block; margin-top: 1px; color: var(--ink-3); font-size: 12.5px; }
+  .step-note.bad { color: var(--accent); }
+  .step-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+  .step-acts select { height: 28px; max-width: 240px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--panel); font-size: 12.5px; }
   .notes { margin: 10px 0 0; padding-left: 18px; color: var(--ink-3); font-size: 12.5px; }
   .notes li { margin: 3px 0; }
   .accounts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }

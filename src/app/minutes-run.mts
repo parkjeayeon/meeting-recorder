@@ -16,6 +16,7 @@ export interface MinutesRunContext {
   isOnline: () => boolean; // Electron net.isOnline
   send: (channel: string, payload?: unknown) => void; // 메인 창으로
   sendOverlay: (channel: string, payload?: unknown) => void; // 플로팅 독으로
+  onActiveChange?: () => void; // 만드는 회의(activeMinutes)가 늘거나 줄었을 때 (처리하는 동안 잠자기 막기, 결정 86)
 }
 
 export interface MinutesRun {
@@ -43,6 +44,7 @@ export function createMinutesRun(ctx: MinutesRunContext): MinutesRun {
       return Promise.resolve();
     }
     activeMinutes.add(dir);
+    ctx.onActiveChange?.();
     waitingOnline.delete(dir);
     return minutes.makeMinutes(dir, {
       speakers,
@@ -57,7 +59,7 @@ export function createMinutesRun(ctx: MinutesRunContext): MinutesRun {
           ctx.sendOverlay('overlay:stage', { stage: 'done', status: 'minutes-done', text: `${s.title ?? ''}${rv?.open ? ` · 확인 필요 ${rv.open}개` : ''}` });
         }
         if (s.status === 'error') ctx.sendOverlay('overlay:stage', { stage: 'done', status: 'minutes-error', error: s.error });
-        if (['done', 'error', 'empty'].includes(s.status)) activeMinutes.delete(dir);
+        if (['done', 'error', 'empty'].includes(s.status) && activeMinutes.delete(dir)) ctx.onActiveChange?.();
       },
     });
   }

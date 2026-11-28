@@ -54,6 +54,10 @@ describe.each(['win32', 'linux'] as const)('%s', (os) => {
   it('본체 잡일: 하지 않음, 마이크는 granted로', () => {
     expect(p.shell).toEqual({ selftestSound: null, hideAppBeforeRepaste: false, overlayWindow: {}, devDockIcon: false, askMicAtLaunch: false, micAccessFromSystem: false });
   });
+
+  it('클라우드 드라이브: 찾지 않는다 (Windows 판은 모양이 달라 나중에)', () => {
+    expect(p.cloudDrive.find()).toEqual({ installed: false, drives: [] });
+  });
 });
 
 describe('시스템 소리', () => {

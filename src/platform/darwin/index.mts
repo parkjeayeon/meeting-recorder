@@ -3,6 +3,7 @@ import { cacheEnv, profile, wrap } from '../../core/sandbox.mjs';
 import { systemAudioFor } from '../system-audio.mjs';
 import type { Platform } from '../types.mjs';
 import { audio } from './audio.mjs';
+import { cloudDrive } from './cloud-drive.mjs';
 import { keyListener } from './key-listener.mjs';
 import { paster } from './paster.mjs';
 import { paths } from './paths.mjs';
@@ -24,4 +25,5 @@ export const darwin: Platform = {
   systemAudio: () => systemAudioFor('darwin', systemVersion),
   sandbox: { wrap, profile, cacheEnv },
   shell,
+  cloudDrive,
 };

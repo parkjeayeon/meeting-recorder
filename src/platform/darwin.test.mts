@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { createCloudDrive } from './darwin/cloud-drive.mjs';
 import { darwin } from './darwin/index.mjs';
 import { pasteResult } from './darwin/paster.mjs';
 import { parseOrphans } from './darwin/processes.mjs';
@@ -180,5 +181,55 @@ describe('sandbox: core/sandbox.mts 그대로', async () => {
     expect(darwin.sandbox.wrap).toBe(core.wrap);
     expect(darwin.sandbox.profile).toBe(core.profile);
     expect(darwin.sandbox.cacheEnv).toBe(core.cacheEnv);
+  });
+});
+
+describe('cloudDrive: Google Drive 데스크톱 앱이 내려 둔 내 드라이브 찾기 (결정 86)', () => {
+  const roots: string[] = [];
+  afterAll(() => {
+    for (const r of roots) fs.rmSync(r, { recursive: true, force: true });
+  });
+  // 임시 홈 폴더 (실제 ~/Library/CloudStorage는 읽지 않는다)
+  const setup = (dirs: string[] = []) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mr-drive-'));
+    roots.push(root);
+    const home = path.join(root, 'home');
+    const apps = path.join(root, 'Applications');
+    for (const d of [home, apps, ...dirs.map((x) => path.join(root, x))]) fs.mkdirSync(d, { recursive: true });
+    return { root, home, find: () => createCloudDrive({ home: () => home, systemApps: apps }).find() };
+  };
+  const cs = (...p: string[]) => path.join('home', 'Library', 'CloudStorage', ...p);
+
+  it('아무것도 없음: 설치 안 됨, 계정 없음 (CloudStorage 폴더 자체가 없어도)', () => {
+    expect(setup().find()).toEqual({ installed: false, drives: [] });
+    expect(setup([cs()]).find()).toEqual({ installed: false, drives: [] });
+  });
+
+  it('앱만 있고 로그인 없음 — 시스템 앱 폴더나 내 앱 폴더', () => {
+    expect(setup(['Applications/Google Drive.app']).find()).toEqual({ installed: true, drives: [] });
+    expect(setup(['home/Applications/Google Drive.app']).find()).toEqual({ installed: true, drives: [] });
+  });
+
+  it('계정 하나: 내 드라이브', () => {
+    const { root, find } = setup([cs('GoogleDrive-user@example.com', '내 드라이브')]);
+    expect(find()).toEqual({ installed: true, drives: [{ account: 'user@example.com', root: path.join(root, cs('GoogleDrive-user@example.com', '내 드라이브')) }] });
+  });
+
+  it('계정 둘: 영어 판 My Drive도, 계정 이름 순, 둘 다 있으면 내 드라이브', () => {
+    const { root, find } = setup([
+      cs('GoogleDrive-work@example.com', 'My Drive'),
+      cs('GoogleDrive-home@example.com', '내 드라이브'),
+      cs('GoogleDrive-home@example.com', 'My Drive'),
+    ]);
+    expect(find().drives).toEqual([
+      { account: 'home@example.com', root: path.join(root, cs('GoogleDrive-home@example.com', '내 드라이브')) },
+      { account: 'work@example.com', root: path.join(root, cs('GoogleDrive-work@example.com', 'My Drive')) },
+    ]);
+  });
+
+  it('다른 클라우드·내 드라이브가 없는 계정·이름 없는 GoogleDrive-·같은 이름의 파일은 빼고 계정으로 세지 않는다', () => {
+    const { root, find } = setup([cs('Dropbox'), cs('OneDrive-Personal', 'My Drive'), cs('GoogleDrive-empty@example.com', '공유 드라이브'), cs('GoogleDrive-', 'My Drive'), cs('GoogleDrive-file@example.com')]);
+    fs.writeFileSync(path.join(root, cs('GoogleDrive-file@example.com', 'My Drive')), '');
+    expect(find()).toEqual({ installed: false, drives: [] });
   });
 });

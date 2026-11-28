@@ -31,6 +31,13 @@ const recorderApi = {
   inboxStatus: () => ipcRenderer.invoke('inbox:status'),
   /** @param {(s: InboxStatus) => void} cb */
   onInboxStatus: (cb) => ipcRenderer.on('inbox:statusChanged', (_e, s) => cb(s)),
+  /** Google Drive 데스크톱 앱과 로그인된 계정마다 내 드라이브 폴더 (결정 86). 부를 때마다 새로 본다
+   * @returns {Promise<{ installed: boolean, drives: { account: string, root: string }[] }>} */
+  inboxDrive: () => ipcRenderer.invoke('inbox:drive'),
+  /** 그 내 드라이브에 MeetingRecorder 폴더를 만들거나(있으면 그대로) 받을 폴더로 저장하고 지켜보기를 켠다. 저장한 설정은 dict:settingsChanged로 온다
+   * @param {string} root inboxDrive가 돌려준 root
+   * @returns {Promise<{ ok: true, dir: string, created: boolean } | { ok: false, reason: 'overlap' }>} */
+  createDriveFolder: (root) => ipcRenderer.invoke('inbox:createDriveFolder', root),
   permStatus: () => ipcRenderer.invoke('perm:status'),
   permRequest: (kind) => ipcRenderer.invoke('perm:request', kind),
   permOpenSettings: (kind) => ipcRenderer.send('perm:openSettings', kind),

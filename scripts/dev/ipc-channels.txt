@@ -35,6 +35,8 @@ handle glossary:make
 handle glossary:update
 handle history:list
 handle inbox:chooseDir
+handle inbox:createDriveFolder
+handle inbox:drive
 on inbox:open
 handle inbox:status
 handle meeting:compress

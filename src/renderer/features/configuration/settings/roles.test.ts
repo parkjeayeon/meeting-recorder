@@ -9,7 +9,7 @@ import { mountReact } from '../../../shared/page-host/index.tsx';
 import { createDialog } from './dialog.ts';
 import { createMeeting } from './meeting.ts';
 import { createPermissions } from './permissions.ts';
-import { createPhone, OVERLAP_TEXT, statusLine, type InboxStatus } from './phone.ts';
+import { createPhone, driveStep, OVERLAP_TEXT, statusLine, type DriveInfo, type InboxStatus } from './phone.ts';
 import { createSetup } from './setup.ts';
 import type { SettingsCtx } from './state.ts';
 import { createStatus } from './status.ts';
@@ -54,7 +54,7 @@ describe('dialog (창 틀)', () => {
   function dialogRole(api: Record<string, unknown> = {}) {
     const { ctx, settingsStore } = fakeCtx({ setupStatus: vi.fn().mockResolvedValue(['목록']), ...api });
     const sections = {
-      permissions: { render: vi.fn() }, setup: { render: vi.fn() }, cleanup: { loadUsage: vi.fn() }, accounts: { render: vi.fn() },
+      permissions: { render: vi.fn() }, setup: { render: vi.fn() }, cleanup: { loadUsage: vi.fn() }, accounts: { render: vi.fn() }, phone: { readDrive: vi.fn() },
     };
     const deps = { closePalette: vi.fn(), rerunOnboarding: vi.fn() };
     return { role: createDialog(ctx, deps, sections), sections, deps, settingsStore, ctx };
@@ -71,7 +71,7 @@ describe('dialog (창 틀)', () => {
     expect(q('.set-tab[data-sec="general"]').getAttribute('aria-current')).toBe('false');
   });
 
-  it('칸을 열 때 그 칸만 새로 읽는다 — 엔진은 목록을 받은 뒤, 다듬기는 계정을 새로 읽은 뒤 사용량, 계정은 결과 줄을 비우고', async () => {
+  it('칸을 열 때 그 칸만 새로 읽는다 — 엔진은 목록을 받은 뒤, 다듬기는 계정을 새로 읽은 뒤 사용량, 계정은 결과 줄을 비우고, 폰 녹음은 Drive 상태', async () => {
     const { role, sections, settingsStore } = dialogRole();
     role.open('perms');
     expect(sections.permissions.render).toHaveBeenCalledOnce();
@@ -88,6 +88,9 @@ describe('dialog (창 틀)', () => {
     role.open('accounts');
     expect(q('[data-result]').textContent).toBe('');
     expect(sections.accounts.render).toHaveBeenCalledOnce();
+    expect(sections.phone.readDrive).not.toHaveBeenCalled();
+    role.open('phone');
+    expect(sections.phone.readDrive).toHaveBeenCalledOnce();
     expect(sections.permissions.render).toHaveBeenCalledOnce();
   });
 
@@ -349,6 +352,147 @@ describe('phone (폰 녹음 칸)', () => {
       expect(line()).toMatchObject({ text: '가져오는 중…', bad: false });
       apply(role, { inboxDir: '/Users/test/Drive/녹음', inboxEnabled: false });
       expect(line().hidden).toBe(true);
+    });
+  });
+  describe('처음 한 번 준비 — Drive 앱 상태와 받을 폴더 만들기 (결정 86)', () => {
+    const one: DriveInfo = { installed: true, drives: [{ account: 'user@example.com', root: '/Users/test/Library/CloudStorage/GoogleDrive-user@example.com/내 드라이브' }] };
+    const two: DriveInfo = { installed: true, drives: [...one.drives, { account: 'work@example.com', root: '/Users/test/Library/CloudStorage/GoogleDrive-work@example.com/My Drive' }] };
+    const prep = () => ({
+      pill: q('#driveState').hidden ? null : { text: q('#driveState').textContent, ok: q('#driveState').classList.contains('ok') },
+      note: q('#driveNote').hidden ? null : q('#driveNote').textContent,
+      download: !q('#driveDownload').hidden,
+      ready: !q('#folderState').hidden,
+      acts: !q('#folderActs').hidden,
+      select: q('#driveAccount').hidden ? null : [...q<HTMLSelectElement>('#driveAccount').options].map((o) => o.text),
+      create: !q<HTMLButtonElement>('#driveCreate').disabled,
+    });
+    async function phoneWith(drive: DriveInfo | (() => Promise<DriveInfo>), given: Record<string, unknown> = {}) {
+      const inboxDrive = typeof drive === 'function' ? vi.fn(drive) : vi.fn().mockResolvedValue(drive);
+      const made = fakeCtx({ inboxDrive, chooseInbox: vi.fn(), openInbox: vi.fn(), createDriveFolder: vi.fn(), ...given });
+      const role = createPhone(made.ctx);
+      role.wire();
+      apply(role, {});
+      return { ...made, role, inboxDrive };
+    }
+
+    it('1단계 글: 계정 있음 연결됨(계정 이름), 앱만 있음 로그인 필요, 아무것도 없음 설치 안 됨 + 내려받기, 읽기 전 없음', () => {
+      expect(driveStep(two)).toEqual({ pill: '연결됨', ok: true, note: 'user@example.com, work@example.com', download: false });
+      expect(driveStep({ installed: true, drives: [] })).toEqual({ pill: '로그인 필요', ok: false, note: 'Google Drive 앱에서 로그인하면 여기에 연결됩니다.', download: false });
+      expect(driveStep({ installed: false, drives: [] })).toEqual({ pill: '설치 안 됨', ok: false, note: '설치하고 로그인하면 여기에 연결됩니다.', download: true });
+      expect(driveStep(null)).toBeNull();
+    });
+
+    it('읽기 전에는 알약 없이 만들기 버튼이 잠겨 있다', async () => {
+      const { inboxDrive } = await phoneWith(one);
+      expect(inboxDrive).not.toHaveBeenCalled(); // 탭을 열 때(dialog) 읽는다
+      expect(prep()).toEqual({ pill: null, note: null, download: false, ready: false, acts: true, select: null, create: false });
+    });
+
+    it.each([
+      ['계정 하나', one, { pill: { text: '연결됨', ok: true }, note: 'user@example.com', download: false, ready: false, acts: true, select: null, create: true }],
+      ['계정 둘 → 고르기', two, { pill: { text: '연결됨', ok: true }, note: 'user@example.com, work@example.com', download: false, ready: false, acts: true, select: ['user@example.com', 'work@example.com'], create: true }],
+      ['로그인 필요', { installed: true, drives: [] }, { pill: { text: '로그인 필요', ok: false }, note: 'Google Drive 앱에서 로그인하면 여기에 연결됩니다.', download: false, ready: false, acts: true, select: null, create: false }],
+      ['설치 안 됨', { installed: false, drives: [] }, { pill: { text: '설치 안 됨', ok: false }, note: '설치하고 로그인하면 여기에 연결됩니다.', download: true, ready: false, acts: true, select: null, create: false }],
+    ] as const)('%s', async (_name, drive, want) => {
+      const { role } = await phoneWith(drive as DriveInfo);
+      await role.readDrive();
+      expect(prep()).toEqual(want);
+    });
+
+    it('받을 폴더가 있으면 2단계는 준비됨, 버튼은 숨기고 보조 글에는 폴더 이름만 (경로는 아래 줄에)', async () => {
+      const { role } = await phoneWith(one);
+      await role.readDrive();
+      apply(role, { inboxDir: `${one.drives[0]!.root}/MeetingRecorder`, inboxEnabled: true });
+      expect(prep()).toMatchObject({ ready: true, acts: false });
+      expect(q('#folderNote').textContent).toBe('MeetingRecorder 폴더로 받습니다. 아래에서 바꾸거나 해제할 수 있습니다.');
+      apply(role, { inboxDir: null });
+      expect(prep()).toMatchObject({ ready: false, acts: true, create: true });
+      expect(q('#folderNote').textContent).toBe('내 드라이브에 MeetingRecorder 폴더를 만들고 지켜보기를 켭니다. 이미 있으면 그 폴더를 씁니다.');
+    });
+
+    it('만들기: 계정 하나면 그 내 드라이브로, 누르는 동안 잠기고 돌고, 만들었으면 알림 (저장은 본체가 — 화면은 저장하지 않는다)', async () => {
+      let done!: (v: unknown) => void;
+      const createDriveFolder = vi.fn(() => new Promise((r) => { done = r; }));
+      const { role, ctx, settingsStore } = await phoneWith(one, { createDriveFolder });
+      await role.readDrive();
+      q('#driveCreate').click();
+      expect(createDriveFolder).toHaveBeenCalledExactlyOnceWith(one.drives[0]!.root);
+      expect([q<HTMLButtonElement>('#driveCreate').disabled, q('#driveCreate').classList.contains('busy')]).toEqual([true, true]);
+      q('#driveCreate').click(); // 도는 중에 또 눌러도
+      expect(createDriveFolder).toHaveBeenCalledOnce();
+      done({ ok: true, dir: `${one.drives[0]!.root}/MeetingRecorder`, created: true });
+      await settle();
+      expect(ctx.toast).toHaveBeenCalledWith('Drive에 MeetingRecorder 폴더를 만들었습니다', '폰에서 이 폴더로 녹음을 올리면 회의록을 만듭니다.');
+      expect([q<HTMLButtonElement>('#driveCreate').disabled, q('#driveCreate').classList.contains('busy')]).toEqual([false, false]);
+      expect(settingsStore.save).not.toHaveBeenCalled();
+    });
+
+    it('만들기: 계정이 둘이면 고른 계정으로, 이미 있던 폴더면 그렇다고 알림', async () => {
+      const createDriveFolder = vi.fn().mockResolvedValue({ ok: true, dir: 'x', created: false });
+      const { role, ctx } = await phoneWith(two, { createDriveFolder });
+      await role.readDrive();
+      q<HTMLSelectElement>('#driveAccount').value = two.drives[1]!.root;
+      await role.readDrive(); // 다시 읽어도 고른 계정은 그대로
+      expect(q<HTMLSelectElement>('#driveAccount').value).toBe(two.drives[1]!.root);
+      q('#driveCreate').click();
+      await settle();
+      expect(createDriveFolder).toHaveBeenCalledExactlyOnceWith(two.drives[1]!.root);
+      expect(ctx.toast).toHaveBeenCalledWith('Drive에 있던 MeetingRecorder 폴더를 씁니다', expect.any(String));
+    });
+
+    it('만들기: 겹치면 그 단계에 이유, 실패하면 이유(본체 오류 앞머리 없이)와 Drive 다시 읽기', async () => {
+      const createDriveFolder = vi.fn().mockResolvedValueOnce({ ok: false, reason: 'overlap' })
+        .mockRejectedValueOnce(new Error("Error invoking remote method 'inbox:createDriveFolder': Error: Google Drive 폴더를 찾지 못했습니다."));
+      const { role, inboxDrive } = await phoneWith(one, { createDriveFolder });
+      await role.readDrive();
+      q('#driveCreate').click();
+      await settle();
+      expect([q('#folderError').hidden, q('#folderError').textContent]).toEqual([false, OVERLAP_TEXT]);
+      q('#driveCreate').click();
+      await settle();
+      expect(q('#folderError').textContent).toBe('Google Drive 폴더를 찾지 못했습니다.');
+      expect(inboxDrive).toHaveBeenCalledTimes(2);
+    });
+
+    it("'다른 폴더 직접 고르기…'는 기존 고르기와 같다 — 겹치면 그 단계에 이유", async () => {
+      const chooseInbox = vi.fn().mockResolvedValueOnce({ ok: false, reason: 'overlap' }).mockResolvedValueOnce({ ok: true, dir: '/Users/test/Dropbox/녹음' });
+      const { settingsStore } = await phoneWith(one, { chooseInbox });
+      q('#inboxPick').click();
+      await settle();
+      expect([q('#folderError').textContent, q('#inboxDirError').hidden]).toEqual([OVERLAP_TEXT, true]);
+      q('#inboxPick').click();
+      await settle();
+      expect(q('#folderError').hidden).toBe(true);
+      expect(settingsStore.save).toHaveBeenCalledExactlyOnceWith({ inboxDir: '/Users/test/Dropbox/녹음' });
+    });
+
+    it('창이 다시 앞으로 오면 이 탭이 보일 때만 다시 읽는다 (설치·로그인하고 돌아오면 바로)', async () => {
+      const { inboxDrive, ctx } = await phoneWith({ installed: false, drives: [] });
+      const sec = q('.set-sec[data-sec="phone"]');
+      window.dispatchEvent(new Event('focus'));
+      expect(inboxDrive).not.toHaveBeenCalled(); // 창이 닫혀 있음
+      ctx.dialog.showModal();
+      sec.hidden = true;
+      window.dispatchEvent(new Event('focus'));
+      expect(inboxDrive).not.toHaveBeenCalled(); // 다른 탭
+      sec.hidden = false;
+      inboxDrive.mockResolvedValue(one);
+      window.dispatchEvent(new Event('focus'));
+      await settle();
+      expect(inboxDrive).toHaveBeenCalledOnce();
+      expect(prep()).toMatchObject({ pill: { text: '연결됨', ok: true }, create: true });
+    });
+
+    it('늦게 온 앞 읽기는 버린다', async () => {
+      const answers: ((d: DriveInfo) => void)[] = [];
+      const { role } = await phoneWith(() => new Promise<DriveInfo>((r) => answers.push(r)));
+      const first = role.readDrive();
+      const second = role.readDrive();
+      answers[1]!(one);
+      await second;
+      answers[0]!({ installed: false, drives: [] });
+      await first;
+      expect(prep().pill).toEqual({ text: '연결됨', ok: true });
     });
   });
 });

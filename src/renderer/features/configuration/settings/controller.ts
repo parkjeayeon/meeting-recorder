@@ -32,7 +32,7 @@ export function mountSettings({ api, settings: settingsStore, issues, toast, con
   const dictation = createDictation(ctx, { recordingsChanged });
   const meeting = createMeeting(ctx, permissions);
   const phone = createPhone(ctx);
-  const shell = createDialog(ctx, { closePalette, rerunOnboarding }, { permissions, setup, cleanup, accounts });
+  const shell = createDialog(ctx, { closePalette, rerunOnboarding }, { permissions, setup, cleanup, accounts, phone });
 
   shell.wire();
 
