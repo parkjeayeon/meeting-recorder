@@ -1,4 +1,4 @@
-// 실험 페이지를 창으로 띄운다 (앱과 상관없이). npx electron scripts/dev/lab/open.js [meetings] [?v=ledger&n=160]
+// 실험 페이지를 창으로 띄운다 (앱과 상관없이). pnpm exec electron scripts/dev/lab/open.js [meetings] [?v=ledger&n=160]
 //   SHOT=폴더 를 주면 창을 띄우지 않고 세 보기 × 라이트·다크를 캡처해 저장한다
 const { app, BrowserWindow, nativeTheme } = require('electron');
 const fs = require('fs');

@@ -3,7 +3,7 @@
    밖(전역)에 두는 것: 토큰·초기화·글꼴, 공용 부품(.btn .tag .chip .icon-btn .menu .pill 입력칸 등), 여러 화면이 같이 쓰는 것,
    body에 따로 붙는 것(용어 카드·설명 추가·알림·확인 창·설명 풍선·찾기 막대·바로가기 재기용 사본), 뿌리 자신(.page.home 등)과 뿌리 밖 조건이 붙은 규칙.
    @scope 안 규칙은 특이성이 같으면 밖 규칙을 순서와 상관없이 이긴다(가까움) — 그래서 같은 클래스를 덮는 밖 규칙(@media 안 포함)도 같은 @scope로 옮겼다.
-   클래스를 더하면 그 화면 @scope 안에, 같이 쓸 때만 밖에. node scripts/dev/check-css-scope.js (npm run typecheck가 돌림) */
+   클래스를 더하면 그 화면 @scope 안에, 같이 쓸 때만 밖에. node scripts/dev/check-css-scope.js (pnpm run typecheck가 돌림) */
 /* check-css-scope 공유 클래스 (@scope 안팎이나 여러 @scope에 같이 나와도 되는 이름, 줄마다 '이름들 — 이유'):
    btn icon-btn tag chip pill dot bar num field hint seek who job section-head inline-switch brand-mark steps err x conds — 공용 부품·여러 화면이 같이 쓰는 클래스를 화면 안에서 자리만 맞춘다
    done now — 상태 클래스 (덩어리 맨 앞이 태그라 첫 클래스로 읽힌다: li.done)

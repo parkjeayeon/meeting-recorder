@@ -1,5 +1,5 @@
 // 확인 필요 적용·되돌리기·구간 다시 받아쓰기 반영이 도중에 끊겼을 때의 시험 (가짜 회의 폴더, 실제 회의는 건드리지 않음).
-//   npm run build:ts && npx electron scripts/dev/review-crash-check.js
+//   pnpm run build:ts && pnpm exec electron scripts/dev/review-crash-check.js
 // 1. 끊긴 지점을 하나씩 흉내 내기: 내용 파일을 쓴 뒤·기록(review.json)을 쓰기 전 등 → 다시 누르면 이어서 끝나고, 되돌리면 처음과 같아야 한다
 // 2. 실제로 강제 종료: 자식 프로세스가 적용하는 도중 아무 때나 SIGKILL → 다시 누르기 → 되돌리기 → 처음과 같아야 한다
 // minutes.js는 Electron 앱 객체를 쓰므로 Electron으로 돌린다 (창은 띄우지 않음, 앱 데이터는 임시 폴더).

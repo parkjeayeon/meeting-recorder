@@ -26,22 +26,22 @@ macOS용 Electron 앱. 두 가지 일을 한다.
 
 개발:
 ```bash
-npm install
-npm start            # 개발 모드 실행 (fn 감지 헬퍼 빌드 포함)
-npm run selftest     # fn 꾹 누르기·탭·두 번·세 번 누르기, 처리 중 무시, 회의 중 fn 무시, 짧은 회의 녹음 검증
-npm run test:e2e     # E2E 시험(Playwright Electron): 기능·화면(입력칸 진짜 키, 오류 알림 대비, 작업 중복 방지)·떠 있는 막대·검증 흐름 (가짜 데이터, 약 25초)
-npm run test:screens # 화면 캡처 픽셀 비교 (기준은 바꾸기 전에 -- --update-snapshots)
-npm test             # 코어·명령줄 도구 단위 테스트 (Vitest, TypeScript 컴파일 포함)
-npm run test:crash   # 확인 필요 적용·되돌리기가 도중에 끊겼을 때 (강제 종료 포함, 약 30초)
-npm run test:diskfull # 디스크 가득 참에서 파일 쓰기 (RAM 디스크)
-npm run mr -- list   # 개발 중 명령줄 도구 실행
-npm run lab:meetings # 실험 페이지: 회의 목록 안·질문으로 찾기 화면 비교 (가짜 회의 0·5·40·160·420개, 여러 해)
+pnpm install
+pnpm start            # 개발 모드 실행 (fn 감지 헬퍼 빌드 포함)
+pnpm run selftest     # fn 꾹 누르기·탭·두 번·세 번 누르기, 처리 중 무시, 회의 중 fn 무시, 짧은 회의 녹음 검증
+pnpm run test:e2e     # E2E 시험(Playwright Electron): 기능·화면(입력칸 진짜 키, 오류 알림 대비, 작업 중복 방지)·떠 있는 막대·검증 흐름 (가짜 데이터, 약 25초)
+pnpm run test:screens # 화면 캡처 픽셀 비교 (기준은 바꾸기 전에 -- --update-snapshots)
+pnpm test             # 코어·명령줄 도구 단위 테스트 (Vitest, TypeScript 컴파일 포함)
+pnpm run test:crash   # 확인 필요 적용·되돌리기가 도중에 끊겼을 때 (강제 종료 포함, 약 30초)
+pnpm run test:diskfull # 디스크 가득 참에서 파일 쓰기 (RAM 디스크)
+pnpm run mr -- list   # 개발 중 명령줄 도구 실행
+pnpm run lab:meetings # 실험 페이지: 회의 목록 안·질문으로 찾기 화면 비교 (가짜 회의 0·5·40·160·420개, 여러 해)
 node scripts/dev/eval/search-eval.mjs --provider claude-code  # 질문으로 회의 거르기 방식별 정확도·토큰·시간 측정 (Codex 또는 Claude Code, 결과는 eval-runs/)
 node scripts/dev/eval/publish.mjs      # 측정 결과에서 실제 회의 내용을 걸러 docs/eval/로 (커밋용)
 python3 -I scripts/dev/eval/audio-quality.py run <회의 폴더> A   # 녹음 원본·압축본 받아쓰기 품질 통계 (stats A로 표)
-npm run install-app  # .app 빌드 → 서명 → /Applications 설치
+pnpm run install-app  # .app 빌드 → 서명 → /Applications 설치
 ```
-`npm run dist`(`install-app`도)는 빌드 전에 타입 검사·단위 테스트·키보드 처리기 검사·화면 테스트·끊김 시험을 돌리고, 하나라도 실패하면 멈춘다 ([docs/testing.md](docs/testing.md)).
+`pnpm run dist`(`install-app`도)는 빌드 전에 타입 검사·단위 테스트·키보드 처리기 검사·화면 테스트·끊김 시험을 돌리고, 하나라도 실패하면 멈춘다 ([docs/testing.md](docs/testing.md)).
 소스에서 빌드하려면 Node.js와 Xcode 명령줄 도구(swiftc)가 필요하다.
 
 - **서명**: `sh scripts/dev/make-signing-cert.sh`를 한 번 돌려 두면 키체인의 자체 서명 인증서로 서명해서, 다시 빌드해도 macOS 권한(문서 폴더·마이크·입력 모니터링·손쉬운 사용)이 유지된다. 인증서가 없으면 ad-hoc으로 서명하고, 그러면 다시 빌드할 때마다 권한을 다시 허용해야 한다 (문서 폴더 권한이 풀리면 회의 목록이 비어 보인다).
@@ -235,20 +235,20 @@ mr schema actions           # 출력 JSON Schema
 
 ## 구조
 - `src/main.js`: 본체 진입점 (CommonJS, 약 20줄) — Electron과 CommonJS 연결 파일(`dictation`·`minutes`·`usage`·`ask`·`compress`·`setup`)을 불러 `lib/app/main.mjs`의 `start()`에 넘긴다. 연결 파일을 여기서 불러오는 것은 `scripts/dev` 시험이 그것들을 `require`로 바꿔 끼우기 때문이다 ([결정 70](docs/decisions.md))
-- `src/app/`: 본체(메인 프로세스) 전부 (TypeScript, Electron은 타입만 쓰고 객체는 `start()`로 받음, `npm run build:ts` → `lib/app/`, [결정 70](docs/decisions.md)) — 시작·`init()`·앱 수명(`main.mts`), 녹음 폴더·설정 백업·경로 확인(`folders.mts`), 메인 창·플로팅 독과 창으로 보내기(`windows.mts`), 메뉴바(`tray.mts`), 녹음 저장·일시정지·참석 인원·받아쓰기 20분 제한(`recording.mts`), 받아쓰기 처리·기록·다시 붙여넣기(`dictation-run.mts`), 회의록 실행·짧은 회의·인터넷 기다리기(`minutes-run.mts`), 회의 페이지 처리기(`meeting.mts`·확인 필요와 사전 `review.mts`·파일 지켜보기 `watch.mts`), 설정·엔진 설치·앱 정보·막대 버튼(`settings.mts`), fn-listener 실행·셀프테스트 시간표(`fn-keys.mts`), 시스템 소리 스위치·권한 상태(`system.mts`), 회의 녹음 재생 `rec://`(Range, `protocol.mts`), 기록·받아쓰기 통계(`history.mts`), 질문으로 찾기 연결(`ask.mts`), 토큰·키(`tokens.mts`), 권한(`permissions.mts`), 처음 설정 진행(`onboarding.mts`), 녹음 폴더 바꾸기(`recordings.mts`), fn 키 상태 머신(`fn.mts`). 구역마다 자기 상태를 갖고 `register(ipc, ctx)`·`create…(ctx)`로 ipcMain과 그 구역이 쓰는 것만 받는다
-- `src/platform/`: 운영체제에 묶인 일을 모은 층 (TypeScript, Electron 없이 돎, `npm run build:ts` → `lib/platform/`, [결정 78](docs/decisions.md)) — 포트(`types.mts`), OS를 보고 구현 고르기(`index.mts`의 `platform`), macOS 구현(`darwin/`: ps로 고아 찾기, fn-listener 띄우기·줄 나누기·fn 키 설정 경고, 붙여넣기 도우미, 권한 도우미·시스템 설정 주소, afconvert·afinfo 명령, whisper-server·Homebrew·CLI 자리·uv 주소, 본체가 할지 말지 고르던 잡일), 다른 OS(`unsupported.mts`, Windows 구현은 아직 없음), 시스템 소리 방식(`system-audio.mts`). 본체·회의 모듈은 여기서 받은 값으로 Electron·`child_process`를 부른다. 이 밖에서 `process.platform`·macOS 도구 이름을 쓰면 `scripts/dev/check-platform.js`가 막는다
+- `src/app/`: 본체(메인 프로세스) 전부 (TypeScript, Electron은 타입만 쓰고 객체는 `start()`로 받음, `pnpm run build:ts` → `lib/app/`, [결정 70](docs/decisions.md)) — 시작·`init()`·앱 수명(`main.mts`), 녹음 폴더·설정 백업·경로 확인(`folders.mts`), 메인 창·플로팅 독과 창으로 보내기(`windows.mts`), 메뉴바(`tray.mts`), 녹음 저장·일시정지·참석 인원·받아쓰기 20분 제한(`recording.mts`), 받아쓰기 처리·기록·다시 붙여넣기(`dictation-run.mts`), 회의록 실행·짧은 회의·인터넷 기다리기(`minutes-run.mts`), 회의 페이지 처리기(`meeting.mts`·확인 필요와 사전 `review.mts`·파일 지켜보기 `watch.mts`), 설정·엔진 설치·앱 정보·막대 버튼(`settings.mts`), fn-listener 실행·셀프테스트 시간표(`fn-keys.mts`), 시스템 소리 스위치·권한 상태(`system.mts`), 회의 녹음 재생 `rec://`(Range, `protocol.mts`), 기록·받아쓰기 통계(`history.mts`), 질문으로 찾기 연결(`ask.mts`), 토큰·키(`tokens.mts`), 권한(`permissions.mts`), 처음 설정 진행(`onboarding.mts`), 녹음 폴더 바꾸기(`recordings.mts`), fn 키 상태 머신(`fn.mts`). 구역마다 자기 상태를 갖고 `register(ipc, ctx)`·`create…(ctx)`로 ipcMain과 그 구역이 쓰는 것만 받는다
+- `src/platform/`: 운영체제에 묶인 일을 모은 층 (TypeScript, Electron 없이 돎, `pnpm run build:ts` → `lib/platform/`, [결정 78](docs/decisions.md)) — 포트(`types.mts`), OS를 보고 구현 고르기(`index.mts`의 `platform`), macOS 구현(`darwin/`: ps로 고아 찾기, fn-listener 띄우기·줄 나누기·fn 키 설정 경고, 붙여넣기 도우미, 권한 도우미·시스템 설정 주소, afconvert·afinfo 명령, whisper-server·Homebrew·CLI 자리·uv 주소, 본체가 할지 말지 고르던 잡일), 다른 OS(`unsupported.mts`, Windows 구현은 아직 없음), 시스템 소리 방식(`system-audio.mts`). 본체·회의 모듈은 여기서 받은 값으로 Electron·`child_process`를 부른다. 이 밖에서 `process.platform`·macOS 도구 이름을 쓰면 `scripts/dev/check-platform.js`가 막는다
 - `src/setup.js`: 엔진 설치를 본체에 잇는 얇은 파일 — 앱 데이터 폴더·받아쓰기·샌드박스를 `src/setup`에 넘겨 한 번 만든다 ([결정 70](docs/decisions.md))
 - `src/setup/`: 엔진 설치·크기·삭제 (설정 › 엔진, 처음 설정. TypeScript, Electron 없이 돎) — 앱 폴더 안 자리(`paths.mts`), 명령 실행·내려받기(`run.mts`), 화자 구분 환경 uv → 파이썬 → pyannote → 모델(`diarize.mts`), 항목 목록·진행 상태·설치·삭제(`index.mts`의 `createSetup`)
 - `src/sandbox.js`: 외부 프로그램을 감싸는 macOS 샌드박스 프로필을 본체·`scripts/dev/sandbox-check.js`에 잇는 얇은 파일 (구현은 `src/core/sandbox.mts`, 앞문은 `src/platform`)
 - `src/dictation.js`: 받아쓰기를 본체에 잇는 얇은 파일 — 앱 데이터 폴더·safeStorage·클립보드·샌드박스·다듬기를 `src/dictation`에 넘겨 한 번 만든다 ([결정 70](docs/decisions.md))
-- `src/dictation/`: 받아쓰기 (TypeScript, Electron 없이 돎, `npm run build:ts` → `lib/dictation/`) — 설정·토큰(`settings.mts`), whisper-server 관리(고아 정리 포함)·회의용 서버·모델 다운로드·엔진 상태(`server.mts`), 받아쓰기·자동 언어·지어낸 문장 거르기(`transcribe.mts`), 붙여 넣기(`paste.mts`), 무음 거르기부터 붙여 넣기까지(`dictate.mts`)
-- `src/llm/`: LLM 층 (TypeScript, Electron 없이 돎, `npm run build:ts` → `lib/llm/`) — 계정 고르기와 호출(Claude Code / Codex / API, CLI 실패 이유를 로그인·한도·시간 초과로 나눔), 받아쓴 글 다듬기(긴 글 나누기), 남은 사용량(Claude Code `/usage` 글 → 규칙, 못 읽으면 LLM·숫자 검증 / Codex app-server JSON, 5분 저장)
+- `src/dictation/`: 받아쓰기 (TypeScript, Electron 없이 돎, `pnpm run build:ts` → `lib/dictation/`) — 설정·토큰(`settings.mts`), whisper-server 관리(고아 정리 포함)·회의용 서버·모델 다운로드·엔진 상태(`server.mts`), 받아쓰기·자동 언어·지어낸 문장 거르기(`transcribe.mts`), 붙여 넣기(`paste.mts`), 무음 거르기부터 붙여 넣기까지(`dictate.mts`)
+- `src/llm/`: LLM 층 (TypeScript, Electron 없이 돎, `pnpm run build:ts` → `lib/llm/`) — 계정 고르기와 호출(Claude Code / Codex / API, CLI 실패 이유를 로그인·한도·시간 초과로 나눔), 받아쓴 글 다듬기(긴 글 나누기), 남은 사용량(Claude Code `/usage` 글 → 규칙, 못 읽으면 LLM·숫자 검증 / Codex app-server JSON, 5분 저장)
 - `src/cleanup.js`, `src/usage.js`: LLM 층을 본체에 잇는 얇은 파일 (앱 데이터 폴더·지금 설정을 넘김, [결정 70](docs/decisions.md))
 - `src/compress.js`: 녹음 압축을 본체·`scripts/dev/compress-check.js`에 잇는 얇은 파일 (구현은 `src/meeting/compress.mts`)
 - `src/ask.js`: 질문으로 찾기 엔진을 본체에 잇는 얇은 파일 — 앱 데이터 폴더·LLM 호출·API 키를 `src/ask`에 넘겨 엔진을 한 번 만든다 ([결정 70](docs/decisions.md))
 - `src/ask/`: 질문으로 찾기 (TypeScript, Electron 없이 돎, [결정 51](docs/decisions.md)) — 녹취·회의록 전문 색인(SQLite FTS5 trigram, 두 글자 말은 LIKE, `fts.mts`), 질문 하나(조건 풀기 → 범위·기간·상태로 거르기 → 후보 찾기 → 추리기, `query.mts`), LLM 프롬프트(`prompts.mts`), 질문 상태·멈추기·asks.json 저장(`index.mts`의 `createAsk`)
-- `src/renderer/`: 메인 창 화면 (홈 · 받아쓰기 · 회의 · 사전 · 통계 · 설정 · 처음 설정 · ⌘K). Pretendard 글꼴(OFL) 포함, 디자인 규칙은 `DESIGN.md`. `index.html`이 Vite로 묶은 `lib/renderer/main.js·main.css`를 불러온다(`npm run build:renderer`, 개발은 `npm run dev`). TypeScript·React와 FSD 층(`app/`·`pages/`·`features/`·`shared/` 등)을 쓰며 `app/boot.ts`에서 시작한다([docs/react-migration.md](docs/react-migration.md))
-- `src/core/`: Electron 없는 회의 데이터 읽기 (TypeScript·ESM, `npm run build:ts` → `lib/`). 화자 이름 바꿔 끼우기, 요약·확인 필요 요약, 액션, 스크립트 해석·마크다운 복사, 확인 필요 항목 다듬기(`review.mts`), 목록에 안 나오는 폴더(`stray.mts`), 남은 사용량 읽기(`usage.mts`), 계정 순서·CLI 오류 나누기(`route.mts`), 회의록 형식 검사(`check.mts`), 원자적 쓰기, TypeBox 스키마, 외부 프로그램 샌드박스 프로필(`sandbox.mts`). 메인 프로세스·화면·명령줄 도구가 같이 쓴다
+- `src/renderer/`: 메인 창 화면 (홈 · 받아쓰기 · 회의 · 사전 · 통계 · 설정 · 처음 설정 · ⌘K). Pretendard 글꼴(OFL) 포함, 디자인 규칙은 `DESIGN.md`. `index.html`이 Vite로 묶은 `lib/renderer/main.js·main.css`를 불러온다(`pnpm run build:renderer`, 개발은 `pnpm run dev`). TypeScript·React와 FSD 층(`app/`·`pages/`·`features/`·`shared/` 등)을 쓰며 `app/boot.ts`에서 시작한다([docs/react-migration.md](docs/react-migration.md))
+- `src/core/`: Electron 없는 회의 데이터 읽기 (TypeScript·ESM, `pnpm run build:ts` → `lib/`). 화자 이름 바꿔 끼우기, 요약·확인 필요 요약, 액션, 스크립트 해석·마크다운 복사, 확인 필요 항목 다듬기(`review.mts`), 목록에 안 나오는 폴더(`stray.mts`), 남은 사용량 읽기(`usage.mts`), 계정 순서·CLI 오류 나누기(`route.mts`), 회의록 형식 검사(`check.mts`), 원자적 쓰기, TypeBox 스키마, 외부 프로그램 샌드박스 프로필(`sandbox.mts`). 메인 프로세스·화면·명령줄 도구가 같이 쓴다
 - `src/cli/`: 명령줄 도구 `mr` (`mr.mts` 명령 처리, `mr.sh` 앱 안 실행 스크립트 → `Contents/Resources/mr`)
 - `src/minutes.js`: 회의 녹취·회의록·확인 필요를 본체에 잇는 얇은 파일 — Electron이 아는 값(앱 데이터 폴더·설치본 여부·인터넷 연결)과 설정·Whisper·LLM·용어 설명·샌드박스를 `src/meeting`·`src/review`에 넘기고 예전 이름 그대로 내보낸다. 흐름도·용어 설명·액션도 여기서 넘긴 LLM 호출·설정을 쓴다 ([결정 70](docs/decisions.md))
 - `src/meeting/`: 회의 녹음 → 녹취 → 회의록 (TypeScript, Electron 없이 돎) — 16kHz로 줄이기·압축 풀기·조용한 지점에서 조각 내기·구간 잘라 내기(`audio.mts`), 반복 구간 찾기·화자 붙이기·스크립트 조립(`transcript.mts`), 화자 구분(pyannote, `diarize.mts`), 조각별 Whisper 녹취·반복 구간 다시 받아쓰기(`transcribe.mts`), 구간 다시 받아쓰기(`retranscribe.mts`), 회의록 프롬프트·정리본·상태(`minutes.mts`), 전체 흐름·단계 기록(`pipeline.mts`), 한 번에 하나씩 줄 세우기(`queue.mts`), 바깥에서 받는 것(`deps.mts`의 `configure()`). 본체가 파일마다 바로 불러 쓰는 것: 흐름도(`flow.mts`, 요청할 때 원본·정리본·회의록으로 흐름을 뽑고 녹취 인용으로 검증, 그림마다 채팅·다시 그리기·지우기), 용어 설명(`glossary.mts`, LLM이 고르기·한 단어 설명·확인·고치기), 액션(`actions.mts`, 할 일·조언을 LLM이 뽑고 녹취 인용으로 확인), 녹음 파일 가져오기(`import-audio.mts`, afconvert로 16비트 모노 WAV, 여러 개면 이름 순서대로 이어 붙임), 녹음 압축(`compress.mts`, AAC 96kbps, 길이 확인 뒤 WAV 지움, 그대로 두기), 녹음할 때 WAV 쓰기(`wav-writer.mts`, 5초마다 머리 갱신 — 크래시 대비)

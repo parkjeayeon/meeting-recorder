@@ -1,5 +1,5 @@
 // E2E 시험(Playwright Electron) — 가짜 API로 메인 창을 띄워 사용자가 하는 일을 해 본다 (docs/testing.md).
-//   npm run build:renderer && npx playwright test [이름 일부]
+//   pnpm run build:renderer && pnpm exec playwright test [이름 일부]
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({

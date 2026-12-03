@@ -1,5 +1,5 @@
 // 흐름(journeys/*.json)의 단계를 Playwright 화면(page)에서 실행한다 — drive.js(증거를 남기는 한 번 실행)와
-// e2e/journeys.e2e.ts(npm run verify:journeys)가 같이 쓴다. 단계 종류는 .claude/skills/verify-meeting-recorder/SKILL.md.
+// e2e/journeys.e2e.ts(pnpm run verify:journeys)가 같이 쓴다. 단계 종류는 .claude/skills/verify-meeting-recorder/SKILL.md.
 // 찾는 규칙은 예전 그대로(fixture.js의 HELPERS: aria-label → 글자 → title, 정확히 → 앞부분 → 포함, 보이는 것만)이고,
 // 누르기·입력·키는 Playwright의 진짜 입력(마우스·키보드)으로 한다. 찾기·expect는 정해진 시간 안에서 될 때까지 다시 본다.
 const fs = require('fs');

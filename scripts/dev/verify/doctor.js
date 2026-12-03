@@ -17,12 +17,12 @@ const newest = (dir, ext) => {
 
 let electron = null;
 try { electron = require(path.join(ROOT, 'node_modules/electron')); } catch {}
-row('Electron', Boolean(electron && fs.existsSync(electron)), electron ?? 'npm install 필요');
-row('Playwright', fs.existsSync(path.join(ROOT, 'node_modules/@playwright/test')), 'drive.js·verify:journeys가 앱을 띄우는 도구 (없으면 npm install)');
+row('Electron', Boolean(electron && fs.existsSync(electron)), electron ?? 'pnpm install 필요');
+row('Playwright', fs.existsSync(path.join(ROOT, 'node_modules/@playwright/test')), 'drive.js·verify:journeys가 앱을 띄우는 도구 (없으면 pnpm install)');
 const core = path.join(ROOT, 'lib/core/index.mjs');
 const built = fs.existsSync(core) ? newest(path.join(ROOT, 'lib/core'), '.mjs') : 0;
 const src = newest(path.join(ROOT, 'src/core'), '.mts');
-row('코어 빌드(lib/)가 최신', built >= src, built ? (built >= src ? '' : 'src/core가 더 새로움 → npm run build:ts') : '없음 → npm run build:ts');
+row('코어 빌드(lib/)가 최신', built >= src, built ? (built >= src ? '' : 'src/core가 더 새로움 → pnpm run build:ts') : '없음 → pnpm run build:ts');
 const preloadKeys = [...fs.readFileSync(path.join(ROOT, 'src/preload.js'), 'utf8').matchAll(/^\s{2}(\w+):/gm)].map((m) => m[1]);
 row('가짜 API가 preload 함수를 모두 가짐', preloadKeys.length > 50, `${preloadKeys.length}개 (stub-preload.js가 이름을 그대로 읽어 만든다)`);
 row('화면 파일', fs.existsSync(path.join(ROOT, 'src/renderer/index.html')), 'src/renderer/index.html');
@@ -30,7 +30,7 @@ row('화면 파일', fs.existsSync(path.join(ROOT, 'src/renderer/index.html')), 
 const bundle = path.join(ROOT, 'lib/renderer/main.js');
 const bundled = fs.existsSync(bundle) ? fs.statSync(bundle).mtimeMs : 0;
 const rsrc = Math.max(newest(path.join(ROOT, 'src/renderer'), '.js'), newest(path.join(ROOT, 'src/renderer'), '.ts'), newest(path.join(ROOT, 'src/renderer'), '.tsx'), newest(path.join(ROOT, 'src/renderer'), '.css'), src);
-row('화면 묶음(lib/renderer)이 최신', bundled >= rsrc, bundled ? (bundled >= rsrc ? '' : '원본이 더 새로움 → npm run build:renderer') : '없음 → npm run build:renderer');
+row('화면 묶음(lib/renderer)이 최신', bundled >= rsrc, bundled ? (bundled >= rsrc ? '' : '원본이 더 새로움 → pnpm run build:renderer') : '없음 → pnpm run build:renderer');
 try {
   fs.mkdirSync(path.join(ROOT, 'verify-runs'), { recursive: true });
   fs.accessSync(path.join(ROOT, 'verify-runs'), fs.constants.W_OK);

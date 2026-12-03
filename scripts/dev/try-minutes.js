@@ -1,5 +1,5 @@
 // 회의록 지시문을 바꿨을 때 실제 회의로 새 회의록을 써 보고 지금 것과 비교한다 — 회의 폴더는 읽기만 하고, 결과는 .work/minutes/에만 쓴다.
-//   npx electron scripts/dev/try-minutes.js ~/Documents/MeetingRecorder/<회의 폴더>
+//   pnpm exec electron scripts/dev/try-minutes.js ~/Documents/MeetingRecorder/<회의 폴더>
 // 앱과 같은 지시문(minutesSystem)·입력 꼴·모델·설정 계정으로 회의록 쓰기 단계만 돈다(받아쓰기·화자 구분은 다시 하지 않는다).
 const fs = require('fs');
 const path = require('path');

@@ -1,5 +1,5 @@
 // 회의 녹음 압축 시험 (src/compress.js, src/minutes.js decodeTo16k): macOS 음성으로 만든 가짜 회의로. 실제 녹음은 건드리지 않는다.
-//   npx electron scripts/dev/compress-check.js     (npm run test:crash, npm run dist가 빌드 전에 돌린다)
+//   pnpm exec electron scripts/dev/compress-check.js     (pnpm run test:crash, pnpm run dist가 빌드 전에 돌린다)
 // 보는 것: WAV → AAC 96kbps(.m4a), meta.json(files·compressed) 고침, WAV 지움, 크기, 16kHz WAV(44바이트 머리)로 풀기,
 // 길이가 다르면 원본을 두고 멈춤, meta를 고친 뒤 WAV를 지우기 전에 끊긴 경우 다시 누르면 정리, '그대로 두기' 표시
 const { app } = require('electron');

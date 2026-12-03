@@ -6,7 +6,7 @@ import type { CompleteOptions } from '../llm/call.mjs';
 import { createAsk, JUDGE, PARSE, type AskEngine, type AskJob, type AskMeeting } from './index.mjs';
 
 // 지어낸 회의와 가짜 LLM으로 질문 하나의 흐름(조건 → 거르기 → 색인 → 추리기)과 질문 상태(돌기·끝·멈춤·실패·저장)를 본다.
-// 실제 엔진을 Electron으로 돌리는 시험은 scripts/dev/ask-engine-check.js (npm run test:crash).
+// 실제 엔진을 Electron으로 돌리는 시험은 scripts/dev/ask-engine-check.js (pnpm run test:crash).
 let root = '';
 let userData = '';
 beforeEach(() => {

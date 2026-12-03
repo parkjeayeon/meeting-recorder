@@ -1,5 +1,5 @@
 // 화면 하나의 #view HTML을 찍는다 — React로 옮긴 화면이 옛 화면과 같은 마크업인지 main과 비교할 때 (docs/testing.md).
-//   [ROOT=다른 작업 폴더] [STUB_…=…] [DUMP_JS='…'] npx electron scripts/dev/dump-view.js '#home' /tmp/home.html
+//   [ROOT=다른 작업 폴더] [STUB_…=…] [DUMP_JS='…'] pnpm exec electron scripts/dev/dump-view.js '#home' /tmp/home.html
 // DUMP_JS: 화면을 연 뒤 찍기 전에 돌릴 코드 (원문 펼치기·검색 등 누른 뒤의 모습). 돌린 뒤 0.8초 기다린다
 // DUMP_SEL: 찍을 곳 (기본 #view). 질문 창·둥근 버튼은 '.ask-root'
 // DUMP_NO_REVIEW=1: 예시 회의에서 review.json을 뺀다 ('정리하기' 상태) · DUMP_FLOW=<flow.json>: 예시 회의의 흐름도를 이 파일로 · W·H: 창 크기 (기본 1240×820, 좁히면 흐름도가 접힌다)

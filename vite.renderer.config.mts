@@ -1,5 +1,5 @@
 // 메인 창 화면(src/renderer)을 묶는다. 이름이 vite.config.*가 아닌 이유: 그러면 vitest가 이 설정을 집어 src/core 시험을 놓친다.
-//   npm run build:renderer  → lib/renderer/main.js, main.css (+ 글꼴 등 assets/)
+//   pnpm run build:renderer  → lib/renderer/main.js, main.css (+ 글꼴 등 assets/)
 // 화면 문서는 그대로 src/renderer/index.html이고, 이 두 파일을 정해진 이름으로 불러온다 — 앱·시험·설치본이 같은 문서·같은 묶음을 쓴다
 // (주소가 같으니 localStorage·오디오 워크릿 상대 경로도 그대로). 개발 서버(HMR)는 쓰지 않는다: 빌드를 지켜보고 창을 새로 고친다.
 // 결정: docs/react-migration.md, 결정 61

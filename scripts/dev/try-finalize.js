@@ -1,5 +1,5 @@
 // 확인 마치기를 비교용 사본에서 다시 돌려 본다 — 확인 마치기 지시문(FINALIZE_SYSTEM)을 바꿨을 때 실제 회의로 결과를 본다.
-//   npx electron scripts/dev/try-finalize.js <비교용 회의 폴더>
+//   pnpm exec electron scripts/dev/try-finalize.js <비교용 회의 폴더>
 // 원래 회의를 덮어쓰지 않도록 '.comparison-copy' 표시가 있는 폴더(글 파일만 복사하고 minutes.md를 확인 마치기 전으로 되돌린 것)에만 쓴다.
 const fs = require('fs');
 const path = require('path');

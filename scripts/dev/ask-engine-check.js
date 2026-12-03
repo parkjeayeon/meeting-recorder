@@ -1,5 +1,5 @@
 // 질문으로 찾기 본체(src/ask.js) 시험: 지어낸 회의와 가짜 LLM으로 (토큰을 쓰지 않는다).
-//   npx electron scripts/dev/ask-engine-check.js     (npm run test:crash, npm run dist가 빌드 전에 돌린다)
+//   pnpm exec electron scripts/dev/ask-engine-check.js     (pnpm run test:crash, pnpm run dist가 빌드 전에 돌린다)
 // 앱 데이터 폴더를 임시 폴더로 바꿔 실제 색인·질문 기록(asks.json)은 건드리지 않는다.
 // 보는 것: 범위(최근 N개 그리고 기간), 질문 속 기간·상태, 기간 칩과 겹치지 않으면 LLM을 부르지 않고 멈춤,
 // 두 글자 말 찾기(trigram은 세 글자부터), '주로 다룬'이면 잠깐 언급은 뺌, 색인은 바뀐 회의만 다시,

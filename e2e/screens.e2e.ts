@@ -1,6 +1,6 @@
 // 화면 캡처 비교 (scripts/dev/screens.js를 옮긴 것) — 가짜 데이터로 화면마다 찍어 기준 그림과 픽셀로 비교한다.
 // 기준은 이 컴퓨터의 .work/e2e/screens/에만 (가짜 데이터에 '지금' 기준 시각이 있어 저장소에 올리지 않는다):
-//   바꾸기 전: npm run test:screens -- --update-snapshots   →   바꾼 뒤: npm run test:screens   (다르면 .work/e2e/report에 차이 그림)
+//   바꾸기 전: pnpm run test:screens -- --update-snapshots   →   바꾼 뒤: pnpm run test:screens   (다르면 .work/e2e/report에 차이 그림)
 // STUB_FLOW·STUB_ACTIONS=<json 경로>로 흐름도·액션 예시를 바꿔 볼 수 있다 — 실제 회의 내용이 찍히니 결과를 저장소에 올리지 않는다.
 import fs from 'node:fs';
 import os from 'node:os';
