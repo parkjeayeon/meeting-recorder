@@ -2,11 +2,11 @@
 // 실제 회의 폴더를 바꾸지 않도록 사본 폴더에만 쓴다 (mic.wav와 meta.json만 복사해서 쓴다):
 //   cp -c ~/Documents/MeetingRecorder/<회의>/{mic.wav,meta.json} .work/pre/a/
 //   cp -c ~/Documents/MeetingRecorder/<회의>/{mic.wav,meta.json} .work/pre/b/
-//   npx electron scripts/dev/pretranscribe-replay.js .work/pre/a            # 미리 받아쓰기
-//   npx electron scripts/dev/pretranscribe-replay.js --no-pre .work/pre/b   # 비교 기준 (미리 받아쓰지 않음)
+//   pnpm exec electron scripts/dev/pretranscribe-replay.js .work/pre/a            # 미리 받아쓰기
+//   pnpm exec electron scripts/dev/pretranscribe-replay.js --no-pre .work/pre/b   # 비교 기준 (미리 받아쓰지 않음)
 //   diff <(sed -E 's/"ms":[0-9]+/"ms":0/g' .work/pre/a/segments.json) <(sed -E 's/"ms":[0-9]+/"ms":0/g' .work/pre/b/segments.json)
 //   diff .work/pre/a/transcript.txt .work/pre/b/transcript.txt; cmp .work/pre/a/diarization.json .work/pre/b/diarization.json
-// 먼저 `npm run build:ts` (lib/를 쓴다).
+// 먼저 `pnpm run build:ts` (lib/를 쓴다).
 // --step <초>: 한 번에 키우는 녹음 길이 (기본 60). 실제 시간만큼 기다리지 않는다 — 한 걸음마다 poke()를 부르고 그 돌기가 끝나기를 기다린다.
 // 녹음은 녹음기와 같은 WavWriter로 쓴다(16bit 값 → float → 16bit라 원본과 바이트까지 같다, 끝나면 확인한다).
 // 원본은 처음에 .replay-<트랙>.wav로 옮겨 두고, 다 키운 파일이 원본과 같으면 지운다 (중간에 끊기면 다음 실행이 그것을 원본으로 다시 쓴다).

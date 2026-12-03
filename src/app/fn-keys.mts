@@ -87,7 +87,7 @@ export function createFnKeys(ctx: FnKeysContext): FnKeys {
     const bin = ctx.helperPath('fn-listener');
     killOrphanFnListeners(bin);
     if (!fs.existsSync(bin)) {
-      ctx.send('fn:status', { ok: false, reason: 'fn-listener 바이너리가 없습니다. npm run build:fn 을 실행하세요.' });
+      ctx.send('fn:status', { ok: false, reason: 'fn-listener 바이너리가 없습니다. pnpm run build:fn 을 실행하세요.' });
       return;
     }
     fnProc = platform.keyListener.start(bin, {

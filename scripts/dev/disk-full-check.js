@@ -1,6 +1,6 @@
 // 디스크가 가득 찼을 때 파일 쓰기 시험: 작은 RAM 디스크를 만들어 거의 채운 뒤,
 // 기존 파일을 더 큰 내용으로 바꿔 쓰면 예전 방식(덮어쓰기)은 파일이 비거나 잘리고, 원자적 쓰기는 원래 파일이 남는지 본다.
-//   npm run build:ts && node scripts/dev/disk-full-check.js        (관리자 권한 필요 없음, 끝나면 디스크를 뗀다)
+//   pnpm run build:ts && node scripts/dev/disk-full-check.js        (관리자 권한 필요 없음, 끝나면 디스크를 뗀다)
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');

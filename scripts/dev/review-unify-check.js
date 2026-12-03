@@ -1,5 +1,5 @@
 // 이름이 두 가지로 섞인 확인 필요 항목 (지어낸 회의): 들린 말과 같은 말로 적용, 통일 버튼, 되돌리기, 바꾸지 못한 이유.
-//   npx electron scripts/dev/review-unify-check.js   (npm run dist가 빌드 전에 돌린다)
+//   pnpm exec electron scripts/dev/review-unify-check.js   (pnpm run dist가 빌드 전에 돌린다)
 // 2026-11-06: 이름이 '원성'·'원석'으로 섞인 항목에 맞는 쪽('원석')을 넣고 적용하면 들린 말과 같아 조용히 건너뛰고 "0개를 그대로 두었습니다"만 떴다
 const { app } = require('electron');
 const fs = require('fs'); const os = require('os'); const path = require('path');

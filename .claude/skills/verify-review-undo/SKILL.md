@@ -14,9 +14,9 @@ JavaScript에는 코드를 직접 증명하는 검증기가 없다. 그래서 �
 
 ## 실행
 ```bash
-npm run verify:undo        # 전체 성질 300건, 약 18초 (회귀 검사). npm run dist·test:crash가 200건으로 돌린다
-npm run build:ts && npx electron scripts/dev/formal/review-undo.js --runs 2000 --seed N   # 더 많이
-npx electron scripts/dev/formal/review-undo.js --runs 400 --seed N [--lifo] [--independent] [--distinct-heard] [--no-chains]   # 조건별로 나눠 보기
+pnpm run verify:undo        # 전체 성질 300건, 약 18초 (회귀 검사). pnpm run dist·test:crash가 200건으로 돌린다
+pnpm run build:ts && pnpm exec electron scripts/dev/formal/review-undo.js --runs 2000 --seed N   # 더 많이
+pnpm exec electron scripts/dev/formal/review-undo.js --runs 400 --seed N [--lifo] [--independent] [--distinct-heard] [--no-chains]   # 조건별로 나눠 보기
 ```
 minutes.js가 Electron 앱 객체를 써서 Electron으로 돈다(창 없음, 앱 데이터·회의 폴더는 임시). 실패하면 seed와 줄인 반례(적용·되돌리기 순서, 항목의 들린 말→고칠 말, 원래 녹취, 달라진 파일)를 찍는다 — 같은 seed로 다시 돌리면 같은 반례가 나온다.
 
@@ -44,7 +44,7 @@ minutes.js가 Electron 앱 객체를 써서 Electron으로 돈다(창 없음, �
 3. F1~F3는 고쳤다 — 같은 모양이 다시 나오면 회귀다. 새 모양이면 보고한다. **성질이나 생성기를 약하게 고쳐 통과시키지 않는다.**
 
 ## 코드를 바꿨을 때
-- 바꾼 곳이 아래 "덮는 코드"에 있으면 `npm run verify:undo`를 돌린다. 실패하면 회귀다. 크게 바꿨으면 seed 여러 개 × 2,000건.
+- 바꾼 곳이 아래 "덮는 코드"에 있으면 `pnpm run verify:undo`를 돌린다. 실패하면 회귀다. 크게 바꿨으면 seed 여러 개 × 2,000건.
 - 동작을 일부러 바꿨다면(예: 같은 글자를 모두 바꾸지 않게) 성질이 여전히 맞는 약속인지 먼저 사용자에게 묻고, 맞으면 생성기·범위를 그 동작에 맞춘다.
 
 ## 덮는 코드와 맞춰 본 판

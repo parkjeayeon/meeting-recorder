@@ -1,5 +1,5 @@
 // 화자 구분만 바꿔 다시 만들어 본다 — 녹취 줄(segments.json)은 그대로 두고 새 화자 구분 결과로 화자를 다시 붙인 뒤 정리본·회의록을 다시 만든다.
-//   npx electron scripts/dev/try-rediarize.js <비교용 회의 폴더> <화자 구분 결과.json>
+//   pnpm exec electron scripts/dev/try-rediarize.js <비교용 회의 폴더> <화자 구분 결과.json>
 // 원래 회의를 덮어쓰지 않도록 '.comparison-copy' 표시가 있는 폴더(회의 폴더를 복사해 만든 비교용)에만 쓴다.
 const fs = require('fs');
 const path = require('path');

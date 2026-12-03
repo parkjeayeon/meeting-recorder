@@ -110,7 +110,7 @@ describe('저장소의 실제 소스', () => {
   const src = sources();
   const r = check(src);
 
-  it('검사에 걸리는 곳이 없다 (npm run typecheck와 같은 결과)', () => {
+  it('검사에 걸리는 곳이 없다 (pnpm run typecheck와 같은 결과)', () => {
     expect([...src.problems, ...r.problems]).toEqual([]);
     expect(src.preloads.map((p) => p.file)).toEqual(['src/preload.js', 'src/overlay/preload.js']);
   });

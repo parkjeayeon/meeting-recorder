@@ -1,5 +1,5 @@
 // 폰 녹음 받을 폴더 지켜보기를 실제 소리 파일로 한 번 (결정 85). 실제 녹음 폴더·앱 데이터·받을 폴더는 건드리지 않는다 — 모두 임시 폴더.
-//   npm run build:ts && ELECTRON_RUN_AS_NODE=1 npx electron scripts/dev/inbox-check.js     → 실패하면 끝 코드 1
+//   pnpm run build:ts && ELECTRON_RUN_AS_NODE=1 pnpm exec electron scripts/dev/inbox-check.js     → 실패하면 끝 코드 1
 // 하는 일: afconvert로 만든 짧은 m4a 3개(이름 시각 둘은 5분 간격, 하나는 1시간 뒤)를 임시 받을 폴더에 두고, 진짜 importAudio·길이 읽기로
 // 지켜보기를 돌린다(시계는 가짜로 넘긴다, 회의록은 가짜). 회의 2개·meta.inbox·처리됨·기록·회의록 복사를 보고,
 // 같은 파일을 다시 올리면 가져오지 않고 옮기기만 하는지도 본다. 회의 폴더를 만든 뒤 앱이 꺼진 것처럼 끊고 다시 켜면

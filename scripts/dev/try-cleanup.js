@@ -1,6 +1,6 @@
 // 받아쓰기 다듬기를 앱 없이 돌려 본다 — 앱(src/cleanup.js)과 같은 지시문·모델·옵션으로 Claude Code를 부른다. 앱·데이터는 건드리지 않는다.
-//   npm run try:cleanup -- "음 라이브러리는 리액트 쿼리랑 저스탠드 쓰고 프레임워크는 넥스트로 할게요"
-//   echo "…" | npm run try:cleanup
+//   pnpm run try:cleanup -- "음 라이브러리는 리액트 쿼리랑 저스탠드 쓰고 프레임워크는 넥스트로 할게요"
+//   echo "…" | pnpm run try:cleanup
 // 앱은 600자가 넘으면 문장 단위 조각으로 나눠 다듬는다 — 여기서는 나누지 않고 한 번에 보낸다.
 const { execFileSync } = require('child_process');
 const fs = require('fs');

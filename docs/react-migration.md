@@ -13,18 +13,18 @@ TS + React 전환과 `legacy/` 삭제 완료. `app/`이 조립을 맡고 `app/bo
 - 구조는 FSD(Feature-Sliced Design): app · pages · widgets · features · entities · shared, 조각마다 ui/model/api와 시험.
 
 ## 합격 기준
-화면 하나를 옮길 때마다 아래가 **시험을 고치지 않고** 통과해야 한다. (옮기는 동안의 기준이다. 아래 옛 시험 도구는 끝난 뒤 Playwright로 옮겼다 — `npm run test:e2e`·`test:screens`)
-- `npm run test:ui` (화면 시험 48건: 입력칸 진짜 키, 진행 중 표시, 툴팁 …)
-- `npm run test:feature` (기능 시험 46건: 사용자가 하는 일마다 화면 결과와 본체 호출)
-- `npm run verify:journeys` (검증 스킬의 흐름, 지금 10개, `.claude/skills/verify-meeting-recorder/`)
+화면 하나를 옮길 때마다 아래가 **시험을 고치지 않고** 통과해야 한다. (옮기는 동안의 기준이다. 아래 옛 시험 도구는 끝난 뒤 Playwright로 옮겼다 — `pnpm run test:e2e`·`test:screens`)
+- `pnpm run test:ui` (화면 시험 48건: 입력칸 진짜 키, 진행 중 표시, 툴팁 …)
+- `pnpm run test:feature` (기능 시험 46건: 사용자가 하는 일마다 화면 결과와 본체 호출)
+- `pnpm run verify:journeys` (검증 스킬의 흐름, 지금 10개, `.claude/skills/verify-meeting-recorder/`)
 - 화면 캡처 픽셀과 `#view` HTML이 main과 같음 (가짜 데이터로 모든 갈래를 그려서, [testing.md](testing.md))
-- `npm test`, `npm run typecheck`, 화면 오류 0, 설치해서 하루 써 보기
+- `pnpm test`, `pnpm run typecheck`, 화면 오류 0, 설치해서 하루 써 보기
 
 시험을 고쳐야 통과한다면 동작이 바뀐 것이다. 기능 시험·흐름은 글자·역할·aria로 찾지만, 화면 시험(`ui-test.js`)은 클래스 이름도 약 70개(`.add-row input` 등) 쓴다 — 옮긴 화면도 그 클래스를 그대로 둔다(Playwright로 바꿀 때까지).
 
 ## 순서
 0. **안전망** (끝남, 2026-11-11): 기능 시험 45건, 검증 스킬과 흐름 7개(처음 설정·가져오기처럼 시험이 없던 곳 포함).
-1. **도구와 이음새** (끝남, 2026-11-12, [renderer-architecture.md](renderer-architecture.md)): 화면을 Vite + React + TypeScript로 묶는다(`lib/renderer/`, 문서는 그대로 `src/renderer/index.html`). 개발 서버는 쓰지 않고 지켜보며 묶기 + 창 새로 고침(`npm run dev`) — 처음 계획의 "개발은 Vite 서버"를 바꿨다(출처가 둘이 되고 시험이 안 도는 경로가 생겨서). preload 객체에서 API 타입을 끌어냄, 화면이 `src/core` 원본을 가져다 씀, 옛 코드는 `legacy/`에 격리, 이음새 `reactPage`, 경계 검사. 시험 고치지 않고 통과, 화면 캡처 40장 픽셀까지 같음.
+1. **도구와 이음새** (끝남, 2026-11-12, [renderer-architecture.md](renderer-architecture.md)): 화면을 Vite + React + TypeScript로 묶는다(`lib/renderer/`, 문서는 그대로 `src/renderer/index.html`). 개발 서버는 쓰지 않고 지켜보며 묶기 + 창 새로 고침(`pnpm run dev`) — 처음 계획의 "개발은 Vite 서버"를 바꿨다(출처가 둘이 되고 시험이 안 도는 경로가 생겨서). preload 객체에서 API 타입을 끌어냄, 화면이 `src/core` 원본을 가져다 씀, 옛 코드는 `legacy/`에 격리, 이음새 `reactPage`, 경계 검사. 시험 고치지 않고 통과, 화면 캡처 40장 픽셀까지 같음.
    - **회의 페이지** (끝남, 2026-11-12) — 한 함수(`pageMeeting`, 약 1,950줄)에 모여 있던 기능 15개를 계산·잎 부품·껍데기 순서로 나눠 옮겼다. 단계마다 같은 합격 기준을 적용했다.
      1. **계산 먼저** (끝남, 2026-11-12): 스크립트 읽기·화자별 시간은 코어(`src/core/script.mts`)를 그대로(옛 화면의 사본 삭제), 화자 순서·용어 밑줄 자리·회의록 마크다운 덩어리와 줄 안 조각(`entities/minutes`), 흐름도 순서·띠 칸·줄 나누기(`entities/flow`), 다시 받아쓸 구간·항목 종류(`entities/review`). 옛 코드는 이 결과를 그리기만. `#view` HTML이 탭 여섯·용어 카드·처리함·구간 고르기에서 main과 같음.
      2. **잎부터 하나씩** — 옛 페이지가 이미 만드는 뿌리 요소 안을 React가 그린다(`createIslands`, 감싸는 상자 없이 — `.flow-row + .glossary` 같은 형제 선택자 때문). 3단계에서 뿌리를 부품 안으로 옮긴다.

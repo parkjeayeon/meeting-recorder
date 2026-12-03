@@ -15,11 +15,11 @@ pstack `architect`로 설계했다(2026-11-12): 같은 문제를 Opus·Codex가 
 
 ## 쓰는 쪽에서 본 모습
 ```sh
-npm start                 # build:fn + build:ts + build:renderer + electron .
-npm run dev               # 화면을 지켜보며 다시 묶고(개발 모드) 앱을 띄움 — 고친 뒤 창에서 ⌘R
-npm run build:renderer    # vite build -c vite.renderer.config.mts → lib/renderer/main.js, main.css, assets/
-npm run test:e2e | test:screens | verify:journeys | dist     # 화면을 먼저 묶고 시험 (Playwright)
-npm run typecheck         # 코어 + 화면(tsconfig.renderer) + preload(tsconfig.preload) + 경계 검사
+pnpm start                 # build:fn + build:ts + build:renderer + electron .
+pnpm run dev               # 화면을 지켜보며 다시 묶고(개발 모드) 앱을 띄움 — 고친 뒤 창에서 ⌘R
+pnpm run build:renderer    # vite build -c vite.renderer.config.mts → lib/renderer/main.js, main.css, assets/
+pnpm run test:e2e | test:screens | verify:journeys | dist     # 화면을 먼저 묶고 시험 (Playwright)
+pnpm run typecheck         # 코어 + 화면(tsconfig.renderer) + preload(tsconfig.preload) + 경계 검사
 ```
 화면 등록 (예: 사전) — `app/pages.ts`의 경로 표와 그 화면이 읽는 상태의 창구:
 ```ts
@@ -65,7 +65,7 @@ API 타입: `src/preload.js`에 함수를 더하면 그것만 고친다. 화면 
 
 ## 감수한 것
 - 고친 뒤 바로 반영(HMR)이 없는 대신 경로가 하나다(개발·시험·설치본). 필요해지면 개발 전용으로 약 30줄이면 붙는다.
-- 시험 전에 화면을 묶는다(`npm run test:*`가 묶음). 시험 스크립트를 `electron …`으로 바로 돌리면 이미 있는 묶음을 쓴다 — 오래됐으면 `doctor.js`가 알려 주고, 없으면 가짜 API가 크게 알린다(자동으로 묶지는 않음).
+- 시험 전에 화면을 묶는다(`pnpm run test:*`가 묶음). 시험 스크립트를 `electron …`으로 바로 돌리면 이미 있는 묶음을 쓴다 — 오래됐으면 `doctor.js`가 알려 주고, 없으면 가짜 API가 크게 알린다(자동으로 묶지는 않음).
 - API 함수의 인자·결과 타입은 처음엔 any/unknown. 99개를 미리 지어내지 않고 쓰는 곳이 생길 때 적는다. 인자 개수도 그때부터 검사된다.
 - 옮긴 화면도 시험이 찾는 클래스 이름을 그대로 둔다. 스타일은 파일을 나누지 않고 화면마다 `@scope`로 묶었다(2026-11-21, 결정 75).
 - 묶음을 줄이지 않는다(minify 끔) — 오류 위치를 읽을 수 있게.

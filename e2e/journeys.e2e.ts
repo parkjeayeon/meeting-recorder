@@ -1,4 +1,4 @@
-// 검증 스킬의 흐름(.claude/skills/verify-meeting-recorder/journeys/*.json)을 흐름 하나 = 시험 하나로 돌린다 (npm run verify:journeys).
+// 검증 스킬의 흐름(.claude/skills/verify-meeting-recorder/journeys/*.json)을 흐름 하나 = 시험 하나로 돌린다 (pnpm run verify:journeys).
 // 단계 실행은 drive.js와 같은 scripts/dev/verify/steps.js. 실패하면 단계별 결과가 오류 글에, trace가 .work/e2e/results/에 남는다.
 import fs from 'node:fs';
 import path from 'node:path';
